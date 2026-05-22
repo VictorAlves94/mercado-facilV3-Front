@@ -902,7 +902,7 @@ export class CaixaComponent implements OnInit, OnDestroy {
   private configurarBusca(): void {
     this.busca$.pipe(debounceTime(320), distinctUntilChanged(), takeUntil(this.destroy$))
       .subscribe(t => {
-        if (t.length < 2) { this.resultadosBusca.set([]); return; }
+        if (t.length < 1) { this.resultadosBusca.set([]); return; }
         this.produtoSvc.listar(t, undefined, 0, 8).subscribe({
           next : p => { this.resultadosBusca.set(p.content); this.sugestaoIndex = -1; },
           error: ()  => this.resultadosBusca.set([]),
