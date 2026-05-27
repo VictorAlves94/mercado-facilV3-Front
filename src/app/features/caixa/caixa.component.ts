@@ -33,6 +33,11 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
   template: `
 <div class="pdv-root">
 
+<div class="mobile-warning">
+  <span class="material-symbols-rounded">desktop_windows</span>
+  <strong>Use em desktop para melhor experiência</strong>
+  <small>O PDV foi otimizado para computador, teclado e leitor de código de barras.</small>
+</div>
   <!-- ══════════════════════════════════════════════════════
        TOPBAR
   ══════════════════════════════════════════════════════ -->
@@ -721,6 +726,36 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
 
     .spin-btn { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; }
 
+    .mobile-warning {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .mobile-warning {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    padding: 2rem;
+    text-align: center;
+    background: #0f2540;
+    color: white;
+  }
+
+  .mobile-warning .material-symbols-rounded {
+    font-size: 48px;
+    color: #5bc8ff;
+  }
+
+  .mobile-warning small {
+    color: #a8c4df;
+    max-width: 320px;
+  }
+}
     /* ── ANIMAÇÕES ── */
     @keyframes spin       { to { transform: rotate(360deg); } }
     @keyframes fadeIn     { from { opacity: 0; } to { opacity: 1; } }
