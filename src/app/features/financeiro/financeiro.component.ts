@@ -76,6 +76,17 @@ import { Despesa, TipoDespesa, SaldoDia, RelatorioFinanceiro } from '../../core/
         <mat-form-field appearance="outline">
           <mat-label>Descrição *</mat-label>
           <input matInput formControlName="descricao" placeholder="Ex: Conta de luz de março">
+          @if (despesaForm.get('descricao')?.hasError('required')) {
+  <mat-error>Descrição é obrigatória</mat-error>
+}
+
+@if (despesaForm.get('descricao')?.hasError('minlength')) {
+  <mat-error>Descrição deve ter pelo menos 3 caracteres</mat-error>
+}
+
+@if (despesaForm.get('descricao')?.hasError('maxlength')) {
+  <mat-error>Descrição deve ter no máximo 255 caracteres</mat-error>
+}
         </mat-form-field>
         <div class="form-row-3">
           <mat-form-field appearance="outline">
@@ -98,11 +109,24 @@ import { Despesa, TipoDespesa, SaldoDia, RelatorioFinanceiro } from '../../core/
           </mat-form-field>
         </div>
         <div style="display:flex;gap:.5rem;justify-content:flex-end">
-          <button mat-stroked-button type="button" (click)="showForm.set(false)">Cancelar</button>
-          <button mat-flat-button color="primary" type="submit" [disabled]="despesaForm.invalid || saving()">
-            {{ saving() ? 'Salvando...' : 'Lançar Despesa' }}
-          </button>
-        </div>
+  <button
+    mat-stroked-button
+    type="button"
+    (click)="showForm.set(false)"
+    [disabled]="saving()"
+  >
+    Cancelar
+  </button>
+
+  <button
+    mat-flat-button
+    color="primary"
+    type="submit"
+    [disabled]="despesaForm.invalid || saving()"
+  >
+    {{ saving() ? 'Salvando...' : 'Lançar Despesa' }}
+  </button>
+</div>"
       </form>
     </div>
   }
@@ -254,10 +278,10 @@ export class FinanceiroComponent implements OnInit {
 
   despesaForm = this.fb.group({
     tipoDespesaId: [null as number | null, Validators.required],
-    descricao: ['', [Validators.required, Validators.minLength(3)]],
+    descricao: ['', [Validators.required, Validators.minLength(3),Validators.maxLength(255)]],
     valor: [null as number | null, [Validators.required, Validators.min(0.01)]],
     dataDespesa: [new Date().toISOString().substring(0, 10), Validators.required],
-    formaPagamento: ['DINHEIRO']
+    formaPagamento: ['DINHEIRO',Validators.required]
   });
 
   ngOnInit() {
@@ -275,12 +299,21 @@ export class FinanceiroComponent implements OnInit {
   }
 
   salvarDespesa() {
-    if (this.despesaForm.invalid) return;
+   if (this.despesaForm.invalid) {
+  this.despesaForm.markAllAsTouched();
+  return;
+}
     this.saving.set(true);
     this.svc.lancarDespesa(this.despesaForm.value as any).subscribe({
       next: () => {
         this.snack.open('Despesa lançada!', '', { duration: 3000 });
-        this.despesaForm.reset({ dataDespesa: new Date().toISOString().substring(0, 10), formaPagamento: 'DINHEIRO' });
+        this.despesaForm.reset({
+  tipoDespesaId: null,
+  descricao: '',
+  valor: null,
+  dataDespesa: new Date().toISOString().substring(0, 10),
+  formaPagamento: 'DINHEIRO'
+});
         this.showForm.set(false);
         this.carregar();
         this.svc.getRelatorioMes().subscribe(r => this.relatorio.set(r));
@@ -291,7 +324,11 @@ export class FinanceiroComponent implements OnInit {
   }
 
   excluir(d: Despesa) {
-    if (!confirm(`Excluir despesa "${d.descricao}"?`)) return;
+    if (!confirm(
+  `Tem certeza que deseja excluir a despesa "${d.descricao}"?\n\nEssa ação altera o financeiro e os relatórios.`
+)) {
+  return;
+}
     this.svc.excluirDespesa(d.id).subscribe({
       next: () => { this.snack.open('Despesa excluída', '', { duration: 3000 }); this.carregar(); },
       error: err => this.snack.open(err.error?.message || 'Erro', '', { duration: 4000 })
