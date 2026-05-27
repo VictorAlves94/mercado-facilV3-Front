@@ -70,7 +70,7 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
       } @else {
         <!-- OPERADOR: botão desabilitado com tooltip -->
         <div class="btn-fechar-caixa desabilitado"
-             matTooltip="Apenas Gerentes e Administradores podem fechar o caixa"
+            matTooltip="Caixa fechado"
              matTooltipPosition="below">
           <span class="material-symbols-rounded">lock</span>
           <span>Fechar Caixa</span>
@@ -816,10 +816,8 @@ export class CaixaComponent implements OnInit, OnDestroy {
   totalItens    = computed(() => this.carrinho().reduce((s, i) => s + i.quantidade, 0));
   troco         = computed(() => this.valorRecebido() - this.totalCarrinho());
 
-  /** Apenas GERENTE e ADMIN podem fechar o caixa */
-  podeFecharCaixa = computed(() =>
-    ['GERENTE', 'ADMIN'].includes(this.perfilUsuario())
-  );
+ /** Qualquer usuário logado pode fechar caixa aberto */
+podeFecharCaixa = computed(() => this.caixaAberto());
 
   podeFinalizarVenda = computed(() => {
     if (this.carrinho().length === 0 || this.registrando()) return false;
@@ -921,6 +919,10 @@ export class CaixaComponent implements OnInit, OnDestroy {
   }
 
   abrirCaixa(): void {
+      if (this.valorAbertura == null || this.valorAbertura < 0) {
+    this.snack.open('Valor de abertura não pode ser negativo', '', { duration: 3000 });
+    return;
+  }
     this.abrindo.set(true);
     this.caixaSvc.abrir(this.valorAbertura).subscribe({
       next : c => { this.caixaInfo.set(c); this.caixaAberto.set(true); this.abrindo.set(false); setTimeout(() => this.focarInput(), 200); },
@@ -929,58 +931,63 @@ export class CaixaComponent implements OnInit, OnDestroy {
   }
 
   /** Abre o modal de fechar — bloqueia para OPERADOR */
-  abrirModalFecharCaixa(): void {
-    if (!this.podeFecharCaixa()) {
-      this.snack.open(
-        '🔒 Apenas Gerentes e Administradores podem fechar o caixa.',
-        'Entendi',
-        { duration: 5000 }
-      );
-      return;
-    }
-    this.valorContagemCaixa = 0;
-    this.modalFecharAberto.set(true);
+ abrirModalFecharCaixa(): void {
+  if (!this.caixaAberto()) {
+    this.snack.open('Nenhum caixa aberto para fechar.', '', {
+      duration: 3000
+    });
+    return;
   }
 
+  this.valorContagemCaixa = 0;
+  this.modalFecharAberto.set(true);
+}
+
   /** Confirma o fechamento com o valor contado */
-  confirmarFechamentoCaixa(): void {
-    if (this.valorContagemCaixa < 0) {
-      this.snack.open('Informe um valor válido (≥ 0)', '', { duration: 3000 });
-      return;
-    }
-    this.modalFecharAberto.set(false);
-    this.caixaSvc.fechar(this.valorContagemCaixa).subscribe({
-      next: r => {
-        this.caixaAberto.set(false);
-        this.caixaInfo.set(null);
-        this.movimentacoes.set([]);
-        const sinal = r.diferenca >= 0 ? '+' : '-';
-        const abs   = Math.abs(r.diferenca).toFixed(2);
-        this.snack.open(
-          `✓ Caixa fechado · ${r.quantidadeVendas} vendas · Diferença: ${sinal}R$ ${abs}`,
-          '',
-          { duration: 6000 }
-        );
-        this.caixaSvc.notificarStatusCaixa(false); 
-      },
-      error: err => {
-        // 403 = sem permissão no backend
-        if (err.status === 403) {
-          this.snack.open(
-            '🔒 Sem permissão para fechar o caixa. Solicite a um Gerente ou Administrador.',
-            'Fechar',
-            { duration: 6000 }
-          );
-        } else {
-          this.snack.open(
-            err.error?.message || 'Erro ao fechar caixa',
-            'Fechar',
-            { duration: 4000 }
-          );
-        }
-      },
+confirmarFechamentoCaixa(): void {
+  if (this.valorContagemCaixa == null || this.valorContagemCaixa < 0) {
+    this.snack.open('Informe um valor válido (≥ 0)', '', {
+      duration: 3000
     });
+    return;
   }
+
+  const confirmar = confirm(
+    `Confirmar fechamento do caixa?\n\nValor contado: R$ ${Number(this.valorContagemCaixa).toFixed(2)}`
+  );
+
+  if (!confirmar) {
+    return;
+  }
+
+  this.modalFecharAberto.set(false);
+
+  this.caixaSvc.fechar(this.valorContagemCaixa).subscribe({
+    next: r => {
+      this.caixaAberto.set(false);
+      this.caixaInfo.set(null);
+      this.movimentacoes.set([]);
+
+      const sinal = r.diferenca >= 0 ? '+' : '-';
+      const abs = Math.abs(r.diferenca).toFixed(2);
+
+      this.snack.open(
+        `✓ Caixa fechado · ${r.quantidadeVendas} vendas · Diferença: ${sinal}R$ ${abs}`,
+        '',
+        { duration: 6000 }
+      );
+
+      this.caixaSvc.notificarStatusCaixa(false);
+    },
+    error: err => {
+      this.snack.open(
+        err.error?.message || 'Erro ao fechar caixa',
+        'Fechar',
+        { duration: 4000 }
+      );
+    }
+  });
+}
 
   onBuscaInput(): void {
     this.erroBipar = false;
@@ -1113,20 +1120,56 @@ export class CaixaComponent implements OnInit, OnDestroy {
   fecharModalMov():  void { this.modalMovAberto.set(false); }
 
   confirmarMov(): void {
-    if (!this.valorMov || this.valorMov <= 0) { this.snack.open('Informe um valor maior que zero', '', { duration: 3000 }); return; }
-    if (!this.motivoMov.trim())               { this.snack.open('Informe o motivo', '', { duration: 3000 }); return; }
-    this.salvandoMov.set(true);
-    this.caixaSvc.registrarMovimentacao({ tipo: this.tipoMov(), valor: this.valorMov, motivo: this.motivoMov.trim() })
-      .pipe(takeUntil(this.destroy$)).subscribe({
-        next: () => {
-          this.snack.open(`✓ ${this.tipoMov() === 'SANGRIA' ? 'Sangria' : 'Suprimento'} registrado!`, '', { duration: 3000 });
-          this.fecharModalMov(); this.salvandoMov.set(false);
-          const id = this.caixaInfo()?.id;
-          if (id) this.carregarMovimentacoes(id);
-          this.verificarCaixa(); this.focarInput();
-        },
-        error: err => { this.snack.open(err.error?.message || 'Erro ao registrar', '', { duration: 4000 }); this.salvandoMov.set(false); },
-      });
+
+  if (this.valorMov <= 0) {
+    this.snack.open('Informe um valor válido', '', {
+      duration: 3000
+    });
+    return;
+  }
+
+  if (!this.motivoMov || this.motivoMov.trim().length < 3) {
+    this.snack.open(
+      'Motivo deve ter pelo menos 3 caracteres',
+      '',
+      { duration: 3000 }
+    );
+    return;
+  }
+
+  const acao =
+    this.tipoMov() === 'SANGRIA'
+      ? 'sangria'
+      : 'suprimento';
+
+  const confirmar = confirm(
+    `Confirmar ${acao}?\n\n` +
+    `Valor: R$ ${Number(this.valorMov).toFixed(2)}\n` +
+    `Motivo: ${this.motivoMov}`
+  );
+
+  if (!confirmar) {
+    return;
+  }
+
+  this.salvandoMov.set(true);
+
+  this.caixaSvc.registrarMovimentacao({
+  tipo: this.tipoMov(),
+  valor: this.valorMov,
+  motivo: this.motivoMov
+}).subscribe({
+  next: (mov: MovimentacaoCaixa) => {
+    this.movimentacoes.update(m => [mov, ...m]);
+    this.snack.open(`${acao} registrada com sucesso`, '', { duration: 3000 });
+    this.fecharModalMov();
+    this.salvandoMov.set(false);
+  },
+  error: (err: any) => {
+    this.snack.open(err.error?.message || `Erro ao registrar ${acao}`, '', { duration: 4000 });
+    this.salvandoMov.set(false);
+  }
+});
   }
 
   private mostrarErro(msg: string): void {

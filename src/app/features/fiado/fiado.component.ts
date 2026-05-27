@@ -322,18 +322,21 @@ novoLimite = 0;
 
 get isOperador() { return TokenHelper.getUser()?.perfil === 'OPERADOR'; }
 
-  fiadoForm = this.fb.group({
-    nomeCliente: ['', [Validators.required, Validators.minLength(2)]],
-    telefoneCliente: [''],
-    limiteCredito: [null]
-  });
+ fiadoForm = this.fb.group({
+  nomeCliente: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
+  telefoneCliente: ['', [Validators.maxLength(20)]],
+  limiteCredito: [null as number | null, [Validators.min(0)]]
+});
 
   ngOnInit() { this.carregar(); }
   carregar() { this.svc.listar().subscribe(f => this.fiados.set(f)); }
   buscar() { this.svc.listar(this.buscaNome || undefined).subscribe(f => this.fiados.set(f)); }
 
   criarFiado() {
-    if (this.fiadoForm.invalid) return;
+if (this.fiadoForm.invalid) {
+  this.fiadoForm.markAllAsTouched();
+  return;
+}
     this.saving.set(true);
     this.svc.criar(this.fiadoForm.value as any).subscribe({
       next: () => { this.snack.open('Cliente cadastrado!', '', { duration: 3000 }); this.showNovoFiado.set(false); this.fiadoForm.reset(); this.carregar(); this.saving.set(false); },
@@ -371,25 +374,21 @@ get isOperador() { return TokenHelper.getUser()?.perfil === 'OPERADOR'; }
     });
   }
 
-  bloquear()    { const f = this.fiadoSelecionado()!; this.svc.bloquear(f.id).subscribe(a => { this.fiadoSelecionado.set(a); this.carregar(); }); }
-  desbloquear() {
-    const f = this.fiadoSelecionado()!;
-    // Reativa usando o endpoint de desbloquear
-    this.svc.buscarPorId(f.id).subscribe(a => { this.fiadoSelecionado.set(a); this.carregar(); });
+bloquear() {
+  const f = this.fiadoSelecionado();
+  if (!f) return;
+
+  if (!confirm(
+    `Tem certeza que deseja bloquear o fiado de "${f.nomeCliente}"?\n\nEsse cliente não poderá comprar no fiado até ser desbloqueado.`
+  )) {
+    return;
   }
-  quitar() {
-    const f = this.fiadoSelecionado()!;
-    if (!confirm(`Quitar todo o saldo de ${f.nomeCliente}?`)) return;
-    this.svc.quitar(f.id).subscribe(a => { this.fiadoSelecionado.set(a); this.carregar(); this.snack.open('Fiado quitado!', '', { duration: 3000 }); });
-  }
-  abrirAlterarLimite() {
-  this.novoLimite = this.fiadoSelecionado()?.limiteCredito ?? 0;
-  if (this.isOperador) {
-    this.acaoPendenteLimite = () => this.mostrarAlterarLimite.set(true);
-    this.mostrarAuthLimite.set(true);
-  } else {
-    this.mostrarAlterarLimite.set(true);
-  }
+
+  this.svc.bloquear(f.id).subscribe(a => {
+    this.fiadoSelecionado.set(a);
+    this.carregar();
+    this.snack.open('Fiado bloqueado!', '', { duration: 3000 });
+  });
 }
 
 onLimiteAutorizado() {
@@ -406,7 +405,20 @@ onLimiteCancelado() {
 confirmarAlterarLimite() {
   const f = this.fiadoSelecionado();
   if (!f) return;
+
+  if (this.novoLimite == null || this.novoLimite < 0) {
+    this.snack.open('Limite não pode ser negativo', '', { duration: 3000 });
+    return;
+  }
+
+  if (!confirm(
+    `Confirmar alteração do limite de "${f.nomeCliente}"?\n\nNovo limite: R$ ${Number(this.novoLimite).toFixed(2)}`
+  )) {
+    return;
+  }
+
   this.saving.set(true);
+
   this.svc.atualizarLimite(f.id, this.novoLimite).subscribe({
     next: atualizado => {
       this.fiadoSelecionado.set(atualizado);
@@ -420,5 +432,43 @@ confirmarAlterarLimite() {
       this.saving.set(false);
     }
   });
+}
+desbloquear() {
+  const f = this.fiadoSelecionado();
+  if (!f) return;
+
+  this.svc.buscarPorId(f.id).subscribe(a => {
+    this.fiadoSelecionado.set(a);
+    this.carregar();
+    this.snack.open('Fiado desbloqueado!', '', { duration: 3000 });
+  });
+}
+
+quitar() {
+  const f = this.fiadoSelecionado();
+  if (!f) return;
+
+  if (!confirm(
+    `Tem certeza que deseja quitar todo o saldo de "${f.nomeCliente}"?\n\nEssa ação altera o financeiro do fiado.`
+  )) {
+    return;
+  }
+
+  this.svc.quitar(f.id).subscribe(a => {
+    this.fiadoSelecionado.set(a);
+    this.carregar();
+    this.snack.open('Fiado quitado!', '', { duration: 3000 });
+  });
+}
+
+abrirAlterarLimite() {
+  this.novoLimite = this.fiadoSelecionado()?.limiteCredito ?? 0;
+
+  if (this.isOperador) {
+    this.acaoPendenteLimite = () => this.mostrarAlterarLimite.set(true);
+    this.mostrarAuthLimite.set(true);
+  } else {
+    this.mostrarAlterarLimite.set(true);
+  }
 }
 }

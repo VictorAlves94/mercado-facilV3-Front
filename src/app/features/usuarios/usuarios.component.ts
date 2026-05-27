@@ -113,7 +113,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
             <input matInput type="password" formControlName="senha"
                    [placeholder]="editando() ? '••••••' : ''">
             @if (!editando()) {
-              <mat-error>Senha obrigatória (mín. 6 caracteres)</mat-error>
+              <mat-error>Senha obrigatória (mín. 8 caracteres)</mat-error>
             }
           </mat-form-field>
 
@@ -135,20 +135,30 @@ import { MatTooltipModule } from '@angular/material/tooltip';
             </mat-select>
           </mat-form-field>
 
-          <div class="modal-footer">
-            <button mat-stroked-button type="button" (click)="fecharForm()">
-              Cancelar
-            </button>
-            <button mat-flat-button color="primary" type="submit"
-                    [disabled]="form.invalid || saving()">
-              {{ saving() ? 'Salvando...' : editando() ? 'Salvar' : 'Criar Usuário' }}
-            </button>
-          </div>
+<div class="modal-footer">
+  <button
+    mat-stroked-button
+    type="button"
+    (click)="fecharForm()"
+    [disabled]="saving()"
+  >
+    Cancelar
+  </button>
 
-        </form>
-      </div>
-    </div>
-  }
+  <button
+    mat-flat-button
+    color="primary"
+    type="submit"
+    [disabled]="form.invalid || saving()"
+  >
+    {{ saving() ? 'Salvando...' : editando() ? 'Salvar' : 'Criar Usuário' }}
+  </button>
+</div>
+
+</form>
+</div>
+</div>
+}
 
 </div>
   `,
@@ -262,13 +272,13 @@ export class UsuariosComponent implements OnInit {
   editando    = signal<any | null>(null);
   saving      = signal(false);
 
-  form = this.fb.group({
-    nome:   ['', [Validators.required, Validators.minLength(2)]],
-    email:  ['', [Validators.required, Validators.email]],
-    senha:  [''],
-    perfil: ['OPERADOR', Validators.required],
-    lojaId: [null as number | null],
-  });
+ form = this.fb.group({
+  nome: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+  email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
+  senha: [''],
+  perfil: ['OPERADOR', Validators.required],
+  lojaId: [null as number | null],
+});
 
   ngOnInit() {
     this.carregar();
@@ -282,10 +292,12 @@ export class UsuariosComponent implements OnInit {
   abrirForm() {
     this.editando.set(null);
     this.form.reset({ perfil: 'OPERADOR', senha: '', lojaId: null });
-    this.form.get('senha')!.setValidators([
-      Validators.required,
-      Validators.minLength(6)
-    ]);
+this.form.get('senha')!.setValidators([
+  Validators.required,
+  Validators.minLength(8),
+  Validators.maxLength(100),
+  Validators.pattern(/^(?=.*[a-zA-Z])(?=.*\d).+$/)
+]);
     this.form.get('senha')!.updateValueAndValidity();
     this.modalAberto.set(true);
   }
@@ -309,7 +321,10 @@ export class UsuariosComponent implements OnInit {
   }
 
   salvar() {
-    if (this.form.invalid) return;
+if (this.form.invalid) {
+  this.form.markAllAsTouched();
+  return;
+}
     this.saving.set(true);
     const val = this.form.value as any;
 
@@ -339,7 +354,11 @@ export class UsuariosComponent implements OnInit {
 
   alterarStatus(u: any) {
     const acao = u.ativo ? 'desativar' : 'ativar';
-    if (!confirm(`Deseja ${acao} o usuário ${u.nome}?`)) return;
+    if (!confirm(
+  `Tem certeza que deseja ${acao} o usuário "${u.nome}"?\n\nEssa ação altera o acesso desse usuário ao sistema.`
+)) {
+  return;
+}
     this.svc.alterarStatus(u.id, !u.ativo).subscribe({
       next: () => {
         this.snack.open(`Usuário ${acao}do!`, '', { duration: 3000 });
