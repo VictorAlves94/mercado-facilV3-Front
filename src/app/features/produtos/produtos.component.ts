@@ -217,6 +217,14 @@ import { LojaSelectorComponent } from '../loja-selector/loja-selector.component'
       <form [formGroup]="produtoForm" (ngSubmit)="salvar()" class="drawer-form">
         <mat-form-field appearance="outline" floatLabel="always"><mat-label>Nome</mat-label>
           <input matInput formControlName="nome">
+
+@if (produtoForm.get('nome')?.hasError('required')) {
+  <mat-error>Nome é obrigatório</mat-error>
+}
+
+@if (produtoForm.get('nome')?.hasError('minlength')) {
+  <mat-error>Nome deve ter pelo menos 2 caracteres</mat-error>
+}
         </mat-form-field>
         <mat-form-field appearance="outline" floatLabel="always"><mat-label>Código de Barras</mat-label>
           <input matInput formControlName="codigoBarras">
@@ -327,11 +335,11 @@ export class ProdutosComponent implements OnInit, OnDestroy {
 
   produtoForm = this.fb.group({
     nome:              ['', [Validators.required, Validators.minLength(2)]],
-    codigoBarras:      [''],
-    descricao:         [''],
+    codigoBarras:      ['',[Validators.maxLength(50)]],
+    descricao:         ['', [Validators.maxLength(255)]],
     categoriaId:       this.fb.control<number | null>(null),
     quantidadeEstoque: [0,  [Validators.required, Validators.min(0)]],
-    estoqueMinimo:     [10],
+    estoqueMinimo:     [10  ,[Validators.required, Validators.min(0)]],
     precoCusto:        [0,  [Validators.required, Validators.min(0.01)]],
     precoVenda:        [0,  [Validators.required, Validators.min(0.01)]],
     dataValidade:      ['']
@@ -387,7 +395,12 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     if (p) {
       this.produtoForm.patchValue({ ...p, dataValidade: p.dataValidade?.substring(0, 10) ?? '' });
     } else {
-      this.produtoForm.reset({ quantidadeEstoque: 0, estoqueMinimo: 10 });
+    this.produtoForm.reset({
+  quantidadeEstoque: 0,
+  estoqueMinimo: 10,
+  precoCusto: 0,
+  precoVenda: 0
+});
     }
     this.showForm.set(true);
   }
@@ -395,7 +408,10 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   fecharForm() { this.showForm.set(false); }
 
   salvar() {
-    if (this.produtoForm.invalid) return;
+    if (this.produtoForm.invalid) {
+  this.produtoForm.markAllAsTouched();
+  return;
+}
     this.saving.set(true);
     const req = { ...this.produtoForm.value } as any;
     const obs = this.editingId()
@@ -416,7 +432,14 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   abrirAjuste(p: Produto) {
     const qtd = parseInt(prompt(`Ajustar estoque de "${p.nome}" (atual: ${p.quantidadeEstoque})\nNova quantidade:`) ?? '', 10);
     if (isNaN(qtd) || qtd < 0) return;
-    const motivo = prompt('Motivo do ajuste:') ?? 'Ajuste manual';
+    const motivo = prompt('Motivo do ajuste:');
+
+if (!motivo || motivo.trim().length < 3) {
+  this.snack.open('Motivo deve ter pelo menos 3 caracteres', '', {
+    duration: 3000
+  });
+  return;
+}
     this.produtoSvc.ajustarEstoque(p.id, { quantidade: qtd, tipo: 'AJUSTE_INVENTARIO', motivo }).subscribe({
       next:  () => { this.snack.open('Estoque ajustado!', '', { duration: 3000 }); this.carregarProdutos(); this.carregarAlertas(); },
       error: err => this.snack.open(err.error?.message || 'Erro ao ajustar', '', { duration: 4000 })
@@ -424,7 +447,11 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   }
 
   desativar(p: Produto) {
-    if (!confirm(`Desativar "${p.nome}"?`)) return;
+    if (!confirm(
+  `Tem certeza que deseja desativar "${p.nome}"?\n\nEssa ação pode impactar vendas e relatórios.`
+)) {
+  return;
+}
     this.produtoSvc.desativar(p.id).subscribe({
       next:  () => { this.snack.open('Produto desativado', '', { duration: 3000 }); this.carregarProdutos(); },
       error: err => this.snack.open(err.error?.message || 'Erro', '', { duration: 4000 })
