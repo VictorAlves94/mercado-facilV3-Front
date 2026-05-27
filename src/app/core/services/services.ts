@@ -28,6 +28,7 @@ export class AuthService {
 @Injectable({ providedIn: 'root' })
 export class ProdutoService {
   private http = inject(HttpClient);
+  
 
 listar(busca?: string, categoriaId?: number, pagina = 0, tamanho = 20, lojaId?: number): Observable<Page<Produto>> {
   let params = new HttpParams().set('pagina', pagina).set('tamanho', tamanho);
@@ -81,6 +82,9 @@ export class CategoriaService {
 @Injectable({ providedIn: 'root' })
 export class CaixaService {
   private http = inject(HttpClient);
+  private _statusCaixa$ = new BehaviorSubject<boolean>(false);
+readonly statusCaixa$ = this._statusCaixa$.asObservable();
+notificarStatusCaixa(aberto: boolean): void { this._statusCaixa$.next(aberto); }
 
   getStatus(): Observable<{ aberto: boolean; caixa?: Caixa }> {
     return this.http.get<{ aberto: boolean; caixa?: Caixa }>(`${API}/caixa/status`);

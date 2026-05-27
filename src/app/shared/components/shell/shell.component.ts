@@ -257,6 +257,9 @@ export class ShellComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // Verifica status do caixa ao iniciar e mantém atualizado
     this.verificarCaixa();
+    this.caixaSvc.statusCaixa$
+  .pipe(takeUntil(this.destroy$))
+  .subscribe(aberto => this.caixaAberto.set(aberto));
   }
 
   ngOnDestroy(): void {
@@ -268,7 +271,10 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.caixaSvc.getStatus()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next:  s  => this.caixaAberto.set(s.aberto),
+        next:  s  => {
+          this.caixaAberto.set(s.aberto)
+          this.caixaSvc.notificarStatusCaixa(s.aberto)}
+        ,
         error: () => this.caixaAberto.set(false),
       });
   }

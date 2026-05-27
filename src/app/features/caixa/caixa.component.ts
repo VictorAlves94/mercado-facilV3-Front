@@ -961,6 +961,7 @@ export class CaixaComponent implements OnInit, OnDestroy {
           '',
           { duration: 6000 }
         );
+        this.caixaSvc.notificarStatusCaixa(false); 
       },
       error: err => {
         // 403 = sem permissão no backend
