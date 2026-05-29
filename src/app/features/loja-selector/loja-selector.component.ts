@@ -1,7 +1,7 @@
 import {
   Component, OnInit, OnDestroy,
   ChangeDetectionStrategy, inject,
-  signal
+  signal, computed
 } from '@angular/core';
 import { CommonModule, AsyncPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,8 +9,9 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, takeUntil } from 'rxjs';
-import { LojaService } from '../../core/services/services'; // ← services.ts
-import { Loja } from '../../core/models/models';             // ← models.ts
+import { LojaService } from '../../core/services/services';
+import { Loja } from '../../core/models/models';
+import { TokenHelper } from '../../core/interceptors/auth.interceptor';
 
 @Component({
   selector: 'app-loja-selector',
@@ -27,23 +28,38 @@ import { Loja } from '../../core/models/models';             // ← models.ts
   template: `
     <div class="loja-selector-wrapper">
 
-      <button
-        mat-raised-button
-        color="primary"
-        class="loja-btn"
-        [matMenuTriggerFor]="menuLojas"
-        [matTooltip]="lojaNomeAtual()"
-        matTooltipPosition="below"
-        aria-label="Selecionar loja"
-      >
-        <mat-icon>storefront</mat-icon>
+      <!-- ADMIN: botão ativo com menu -->
+      @if (isAdmin()) {
+        <button
+          mat-raised-button
+          color="primary"
+          class="loja-btn"
+          [matMenuTriggerFor]="menuLojas"
+          [matTooltip]="lojaNomeAtual()"
+          matTooltipPosition="below"
+          aria-label="Selecionar loja"
+        >
+          <mat-icon>storefront</mat-icon>
+          <span class="loja-nome">{{ lojaNomeAtual() }}</span>
+          <mat-icon class="chevron">expand_more</mat-icon>
+        </button>
+      }
 
-        <span class="loja-nome">
-          {{ lojaNomeAtual() }}
-        </span>
-
-        <mat-icon class="chevron">expand_more</mat-icon>
-      </button>
+      <!-- GERENTE: botão desabilitado, mostra apenas a loja vinculada -->
+      @if (!isAdmin()) {
+        <button
+          mat-raised-button
+          class="loja-btn desabilitado"
+          disabled
+          matTooltip="Gerentes têm acesso apenas à sua loja"
+          matTooltipPosition="below"
+          aria-label="Loja vinculada"
+        >
+          <mat-icon>storefront</mat-icon>
+          <span class="loja-nome">{{ lojaNomeAtual() }}</span>
+          <mat-icon class="lock-icon">lock</mat-icon>
+        </button>
+      }
 
       <mat-menu #menuLojas="matMenu" xPosition="before">
 
@@ -94,7 +110,7 @@ import { Loja } from '../../core/models/models';             // ← models.ts
       letter-spacing: 0.3px;
       transition: box-shadow 0.2s ease;
 
-      &:hover {
+      &:hover:not([disabled]) {
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18) !important;
       }
 
@@ -104,6 +120,23 @@ import { Loja } from '../../core/models/models';             // ← models.ts
         height: 18px;
         line-height: 18px;
       }
+    }
+
+    /* Botão desabilitado para GERENTE */
+    .loja-btn.desabilitado {
+      opacity: 0.65 !important;
+      cursor: not-allowed !important;
+      background: rgba(0,0,0,0.08) !important;
+      color: rgba(0,0,0,0.45) !important;
+      box-shadow: none !important;
+    }
+
+    .lock-icon {
+      font-size: 14px !important;
+      width: 14px !important;
+      height: 14px !important;
+      opacity: 0.5;
+      margin-left: -2px;
     }
 
     .loja-nome {
@@ -158,35 +191,33 @@ import { Loja } from '../../core/models/models';             // ← models.ts
 })
 export class LojaSelectorComponent implements OnInit, OnDestroy {
 
-  readonly lojaService = inject(LojaService); // public para usar no template
+  readonly lojaService = inject(LojaService);
   private readonly destroy$ = new Subject<void>();
 
-  lojas        = signal<Loja[]>([]);
+  lojas         = signal<Loja[]>([]);
   lojaNomeAtual = signal('Selecionar Loja');
 
+  // Só ADMIN pode trocar de loja
+  isAdmin = computed(() => TokenHelper.getUser()?.perfil === 'ADMIN');
+
   ngOnInit(): void {
-    // Carregar lista de lojas
     this.lojaService.listar()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (lista) => {
           this.lojas.set(lista);
 
-          // Auto-selecionar a primeira se nenhuma estiver salva
           const idSalvo = this.lojaService.getLojaSelecionadaId();
           if (!idSalvo && lista.length > 0) {
             this.selecionarLoja(lista[0]);
           } else if (idSalvo) {
-            // Atualizar o nome exibido com base no id salvo
             const lojaSalva = lista.find(l => l.id === idSalvo);
             if (lojaSalva) this.lojaNomeAtual.set(lojaSalva.nome);
-    
           }
         },
         error: () => console.error('[LojaSelector] Falha ao carregar lojas.')
       });
 
-    // Atualizar nome exibido quando o id mudar
     this.lojaService.lojaSelecionadaId$
       .pipe(takeUntil(this.destroy$))
       .subscribe((id: number | null) => {
@@ -201,7 +232,8 @@ export class LojaSelectorComponent implements OnInit, OnDestroy {
   }
 
   selecionarLoja(loja: Loja): void {
-     const idAtual = this.lojaService.getLojaSelecionadaId();
+    // Dupla proteção — só executa se for ADMIN
+    if (!this.isAdmin()) return;
     this.lojaService.setLojaSelecionada(loja.id);
     this.lojaNomeAtual.set(loja.nome);
   }
