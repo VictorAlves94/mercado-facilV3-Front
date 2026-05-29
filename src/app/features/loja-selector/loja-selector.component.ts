@@ -1,6 +1,6 @@
 import {
   Component, OnInit, OnDestroy,
-  ChangeDetectionStrategy, inject,
+ inject,
   signal, computed
 } from '@angular/core';
 import { CommonModule, AsyncPipe } from '@angular/common';
@@ -16,7 +16,6 @@ import { TokenHelper } from '../../core/interceptors/auth.interceptor';
 @Component({
   selector: 'app-loja-selector',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     AsyncPipe,
