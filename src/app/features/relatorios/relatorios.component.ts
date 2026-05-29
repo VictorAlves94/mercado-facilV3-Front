@@ -212,6 +212,91 @@ import { LojaSelectorComponent } from '../loja-selector/loja-selector.component'
     .venda-mid  { display: flex; gap: .35rem; margin-left: auto; }
     .venda-valor { font-family: var(--mf-mono); font-size: .9rem; }
     .skeleton-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+    @media (max-width: 1024px) {
+  .mf-stat-grid,
+  .skeleton-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .mf-section-header {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 1rem;
+  }
+
+  .mf-stat-grid,
+  .skeleton-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .periodo-selector {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .period-btn {
+    width: 100%;
+  }
+
+  .custom-period {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .custom-period input,
+  .custom-period button {
+    width: 100%;
+  }
+
+  .relatorio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cat-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .35rem;
+  }
+
+  .cat-nome {
+    min-width: 0;
+  }
+
+  .cat-row strong {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .dia-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .35rem;
+  }
+
+  .dia-data,
+  .dia-lucro {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .venda-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .5rem;
+  }
+
+  .venda-mid {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+
+  .venda-valor {
+    text-align: left;
+  }
+}
   `]
 })
 

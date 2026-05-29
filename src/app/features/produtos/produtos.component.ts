@@ -306,6 +306,49 @@ import { LojaSelectorComponent } from '../loja-selector/loja-selector.component'
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
     .alertas-tabs ::ng-deep .mat-mdc-tab-body-wrapper { padding: 0; }
     .w-full { width: 100%; }
+    @media (max-width: 1024px) {
+  .mf-section-header {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 1rem;
+  }
+
+  .mf-section-header button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .mf-card {
+    overflow-x: auto;
+  }
+
+  table {
+    min-width: 760px;
+  }
+
+  mat-paginator {
+    min-width: 760px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .drawer-header {
+    padding: 1rem;
+  }
+
+  .drawer-form {
+    padding: 1rem;
+  }
+
+  .alerta-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .35rem;
+  }
+}
   `]
 })
 export class ProdutosComponent implements OnInit, OnDestroy {

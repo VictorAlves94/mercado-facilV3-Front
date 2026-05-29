@@ -29,10 +29,13 @@ import { MatDividerModule } from '@angular/material/divider';
       <h1 class="mf-page-title">Dashboard</h1>
       <p class="mf-page-subtitle">{{ today | date:"EEEE, d 'de' MMMM" : '' : 'pt-BR' }}</p>
     </div>
-    <div style="display:flex;gap:.5rem;align-items:center">
-      <app-loja-selector></app-loja-selector>  <!-- ← NOVO -->
+
+    <div class="dashboard-actions">
+      <app-loja-selector></app-loja-selector>
+
       <a mat-stroked-button routerLink="/caixa">
-        <mat-icon>point_of_sale</mat-icon> Ir para o Caixa
+        <mat-icon>point_of_sale</mat-icon>
+        Ir para o Caixa
       </a>
     </div>
   </div>
@@ -207,6 +210,55 @@ import { MatDividerModule } from '@angular/material/divider';
         strong { color: var(--mf-blue); font-size: 1.1rem; }
       }
     }
+      @media (max-width: 1024px) {
+
+  .mf-stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .quick-actions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+}
+
+@media (max-width: 768px) {
+
+  .mf-section-header {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 1rem;
+  }
+
+  .mf-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .caixa-row {
+    font-size: .8rem;
+  }
+
+  .stat-value {
+    font-size: 1.3rem !important;
+  }
+
+}
+  .dashboard-actions {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .dashboard-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
   `]
 })
 export class DashboardComponent implements OnInit, OnDestroy { // ← OnDestroy adicionado

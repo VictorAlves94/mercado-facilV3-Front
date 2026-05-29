@@ -60,6 +60,10 @@ import { TokenHelper } from '../../core/interceptors/auth.interceptor';
 
   <div class="login-right">
     <div class="login-card">
+    <div class="mobile-brand">
+  <h1>CaixaBSB</h1>
+  <small>G.F. — Gestão Financeira</small>
+</div>
      <div class="card-header">
         <h2>Bem-vindo de volta</h2>
         <p>Entre com suas credenciais para acessar o painel</p>
@@ -116,7 +120,7 @@ import { TokenHelper } from '../../core/interceptors/auth.interceptor';
   `,
   styles: [`
     .login-wrap {
-      display: flex; min-height: 100vh;
+      display: flex; min-height: 100dvh;
     }
 
     /* ── Lado esquerdo ── */
@@ -219,14 +223,20 @@ import { TokenHelper } from '../../core/interceptors/auth.interceptor';
       @media (max-width: 768px) { width: 100%; background: #080c14; border: none; }
     }
 
-    .login-card {
-      width: 100%; max-width: 360px;
-      background: #131920;
-      border-radius: 20px;
-      padding: 2.25rem;
-      box-shadow: 0 24px 60px rgba(0,0,0,.5);
-      border: 1px solid rgba(255,255,255,.07);
-    }
+ .login-card {
+  width: 100%;
+  max-width: 360px;
+  background: #131920;
+  border-radius: 20px;
+  padding: 2.25rem;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 1.5rem;
+    border-radius: 16px;
+  }
+}
 
     .card-header {
       margin-bottom: 1.75rem;
@@ -272,6 +282,27 @@ import { TokenHelper } from '../../core/interceptors/auth.interceptor';
       letter-spacing: .02em;
       .material-symbols-rounded { color: rgba(37,99,235,.5); }
     }
+      .mobile-brand {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-brand {
+    display: block;
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+
+  .mobile-brand h1 {
+    color: white;
+    margin: 0;
+    font-size: 1.6rem;
+  }
+
+  .mobile-brand small {
+    color: #818cf8;
+  }
+}
   `]
   
 })
