@@ -1,3 +1,26 @@
-.angular/
-dist/
+# Dependências
 node_modules/
+
+# Build
+dist/
+.angular/
+out-tsc/
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Logs e cobertura
+*.log
+coverage/
