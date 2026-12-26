@@ -1,0 +1,27 @@
+name: Cleanup node_modules (temporary)
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/cleanup-node-modules.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove node_modules from version control
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --cached --ignore-unmatch node_modules
+          if git diff --cached --quiet; then
+            echo "Nothing to remove."
+            exit 0
+          fi
+          git commit -m "chore: remove node_modules from version control"
+          git push origin HEAD:master
