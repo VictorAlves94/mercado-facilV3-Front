@@ -115,7 +115,7 @@ export class AuthModalComponent {
   private http = inject(HttpClient);
 
   descricao = input<string>('Esta ação requer autorização de um superior.');
-  autorizado = output<void>();
+  autorizado = output<{ email: string; senha: string }>();
   cancelado  = output<void>();
 
   email      = '';
@@ -136,7 +136,7 @@ export class AuthModalComponent {
     }).subscribe({
       next: () => {
         this.carregando.set(false);
-        this.autorizado.emit();
+        this.autorizado.emit({ email: this.email, senha: this.senha });
       },
       error: () => {
         this.carregando.set(false);

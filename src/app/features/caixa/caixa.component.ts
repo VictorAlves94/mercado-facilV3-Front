@@ -344,7 +344,7 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
       @if (mostrarAuthMov()) {
         <app-auth-modal
           [descricao]="'Autorizar ' + (tipoMov() === 'SANGRIA' ? 'sangria' : 'suprimento') + ' no caixa'"
-          (autorizado)="onMovAutorizado()" (cancelado)="onMovCancelado()" />
+          (autorizado)="onMovAutorizado($event)" (cancelado)="onMovCancelado()" />
       }
       @if (modalMovAberto()) {
         <div class="modal-mov">
@@ -826,6 +826,7 @@ export class CaixaComponent implements OnInit, OnDestroy {
   salvandoMov    = signal(false);
   mostrarAuthMov = signal(false);
   acaoPendente   : (() => void) | null = null;
+  autorizacaoMov : { email: string; senha: string } | null = null;
   valorMov       = 0;
   motivoMov      = '';
 
@@ -1150,7 +1151,7 @@ confirmarFechamentoCaixa(): void {
     } else this.modalMovAberto.set(true);
   }
 
-  onMovAutorizado(): void { this.mostrarAuthMov.set(false); this.acaoPendente?.(); this.acaoPendente = null; }
+  onMovAutorizado(cred: { email: string; senha: string }): void { this.autorizacaoMov = cred; this.mostrarAuthMov.set(false); this.acaoPendente?.(); this.acaoPendente = null; }
   onMovCancelado():  void { this.mostrarAuthMov.set(false); this.acaoPendente = null; }
   fecharModalMov():  void { this.modalMovAberto.set(false); }
 
@@ -1192,7 +1193,10 @@ confirmarFechamentoCaixa(): void {
   this.caixaSvc.registrarMovimentacao({
   tipo: this.tipoMov(),
   valor: this.valorMov,
-  motivo: this.motivoMov
+  motivo: this.motivoMov,
+  ...(this.autorizacaoMov
+    ? { autorizacaoEmail: this.autorizacaoMov.email, autorizacaoSenha: this.autorizacaoMov.senha }
+    : {})
 }).subscribe({
   next: (mov: MovimentacaoCaixa) => {
     this.movimentacoes.update(m => [mov, ...m]);
