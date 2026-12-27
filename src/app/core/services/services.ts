@@ -101,7 +101,7 @@ notificarStatusCaixa(aberto: boolean): void { this._statusCaixa$.next(aberto); }
   fechar(valorFechamento: number, observacao?: string): Observable<ResumoFechamento> {
     return this.http.post<ResumoFechamento>(`${API}/caixa/fechar`, { valorFechamento, observacao });
   }
-  registrarMovimentacao(req: { tipo: 'SANGRIA' | 'SUPRIMENTO'; valor: number; motivo: string }) {
+  registrarMovimentacao(req: { tipo: 'SANGRIA' | 'SUPRIMENTO'; valor: number; motivo: string; autorizacaoEmail?: string; autorizacaoSenha?: string }) {
   return this.http.post<any>(`${API}/caixa/movimentacao`, req);
 }
 
