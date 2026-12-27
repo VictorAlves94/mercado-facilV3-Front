@@ -1205,7 +1205,10 @@ confirmarFechamentoCaixa(): void {
     this.salvandoMov.set(false);
   },
   error: (err: any) => {
-    this.snack.open(err.error?.message || `Erro ao registrar ${acao}`, '', { duration: 4000 });
+    const mensagem = err.status === 403
+      ? (err.error?.message || 'Você não tem autorização para esta operação. Autorização do gerente necessária.')
+      : (err.error?.message || `Não foi possível registrar a ${acao}. Tente novamente.`);
+    this.snack.open(mensagem, '', { duration: 5000 });
     this.salvandoMov.set(false);
   }
 });

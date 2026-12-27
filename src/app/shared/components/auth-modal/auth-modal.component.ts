@@ -140,7 +140,7 @@ export class AuthModalComponent {
       },
       error: () => {
         this.carregando.set(false);
-        this.erro.set('Credenciais inválidas ou sem permissão.');
+        this.erro.set('E-mail ou senha do gerente incorretos, ou sem permissão para autorizar.');
       }
     });
   }
