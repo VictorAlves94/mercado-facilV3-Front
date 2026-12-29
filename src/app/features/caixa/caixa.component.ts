@@ -331,6 +331,31 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
           @if (ultimaVenda()!.valorTroco > 0) {
             <div class="comp-row troco-ok"><span>Troco</span><strong>{{ ultimaVenda()!.valorTroco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></div>
           }
+          <button class="btn-modal danger" style="width:100%;margin-top:8px"
+            (click)="abrirCancelarVenda()" [disabled]="cancelandoVenda()">
+            {{ cancelandoVenda() ? 'Cancelando...' : 'Cancelar esta venda' }}
+          </button>
+        </div>
+      }
+
+      @if (mostrarAuthCancelamento()) {
+        <app-auth-modal
+          [descricao]="'Autorizar cancelamento da venda'"
+          (autorizado)="onCancelamentoAutorizado($event)" (cancelado)="onCancelamentoAuthCancelado()" />
+      }
+      @if (modalCancelamentoAberto()) {
+        <div class="modal-mov">
+          <div class="modal-mov-header">
+            <span>❌ Cancelar venda {{ ultimaVenda()?.numeroVenda }}</span>
+            <button mat-icon-button (click)="modalCancelamentoAberto.set(false)"><mat-icon>close</mat-icon></button>
+          </div>
+          <input class="motivo-input" [(ngModel)]="motivoCancelamento"
+            placeholder="Motivo do cancelamento (obrigatório)" maxlength="255">
+          <button mat-flat-button color="warn" class="btn-abrir"
+            (click)="confirmarCancelamentoVenda()" [disabled]="cancelandoVenda()">
+            <mat-icon>check</mat-icon>
+            {{ cancelandoVenda() ? 'Cancelando...' : 'Confirmar cancelamento' }}
+          </button>
         </div>
       }
 
@@ -830,6 +855,13 @@ export class CaixaComponent implements OnInit, OnDestroy {
   valorMov       = 0;
   motivoMov      = '';
 
+  // ── Cancelamento de venda registrada (autorização do gerente p/ operador) ──
+  mostrarAuthCancelamento  = signal(false);
+  modalCancelamentoAberto  = signal(false);
+  cancelandoVenda          = signal(false);
+  autorizacaoCancelamento  : { email: string; senha: string } | null = null;
+  motivoCancelamento       = '';
+
   showModalCancelar = false;
   operador = ''; horaAtual = ''; dataAtual = '';
 
@@ -1132,7 +1164,7 @@ confirmarFechamentoCaixa(): void {
     if (this.formaPagamento() === 'DINHEIRO' && this.valorRecebido() > 0) req.valorRecebido = this.valorRecebido();
     this.vendaSvc.registrar(req).pipe(takeUntil(this.destroy$)).subscribe({
       next: v => {
-        this.ultimaVenda.set(v); this.limparCarrinho(); this.valorRecebido.set(0);
+        this.limparCarrinho(); this.ultimaVenda.set(v); this.valorRecebido.set(0);
         this.registrando.set(false); this.audioBeepVenda(); this.verificarCaixa();
         this.snack.open(`✓ Venda ${v.numeroVenda} registrada!`, '', { duration: 3000 });
       },
@@ -1149,6 +1181,49 @@ confirmarFechamentoCaixa(): void {
     if (this.perfilUsuario() === 'OPERADOR') {
       this.acaoPendente = () => this.modalMovAberto.set(true); this.mostrarAuthMov.set(true);
     } else this.modalMovAberto.set(true);
+  }
+
+  abrirCancelarVenda(): void {
+    this.motivoCancelamento = '';
+    this.autorizacaoCancelamento = null;
+    if (this.perfilUsuario() === 'OPERADOR') this.mostrarAuthCancelamento.set(true);
+    else this.modalCancelamentoAberto.set(true);
+  }
+
+  onCancelamentoAutorizado(cred: { email: string; senha: string }): void {
+    this.autorizacaoCancelamento = cred;
+    this.mostrarAuthCancelamento.set(false);
+    this.modalCancelamentoAberto.set(true);
+  }
+
+  onCancelamentoAuthCancelado(): void { this.mostrarAuthCancelamento.set(false); }
+
+  confirmarCancelamentoVenda(): void {
+    const venda = this.ultimaVenda();
+    if (!venda) return;
+    if (!this.motivoCancelamento || this.motivoCancelamento.trim().length < 5) {
+      this.snack.open('Informe o motivo do cancelamento (pelo menos 5 caracteres)', '', { duration: 3000 });
+      return;
+    }
+    this.cancelandoVenda.set(true);
+    this.vendaSvc.cancelar(venda.id, this.motivoCancelamento.trim(),
+      this.autorizacaoCancelamento ?? undefined).subscribe({
+      next: v => {
+        this.cancelandoVenda.set(false);
+        this.modalCancelamentoAberto.set(false);
+        this.ultimaVenda.set(null);
+        this.autorizacaoCancelamento = null;
+        this.verificarCaixa();
+        this.snack.open(`Venda ${v.numeroVenda} cancelada. Estoque devolvido.`, '', { duration: 4000 });
+        this.focarInput();
+      },
+      error: (err: any) => {
+        this.cancelandoVenda.set(false);
+        const mensagem = err.error?.message
+          || 'Você não tem autorização para esta operação. Autorização do gerente necessária.';
+        this.snack.open(mensagem, '', { duration: 5000 });
+      },
+    });
   }
 
   onMovAutorizado(cred: { email: string; senha: string }): void { this.autorizacaoMov = cred; this.mostrarAuthMov.set(false); this.acaoPendente?.(); this.acaoPendente = null; }
