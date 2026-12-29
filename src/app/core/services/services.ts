@@ -129,8 +129,14 @@ export class VendaService {
       params: new HttpParams().set('pagina', pagina)
     });
   }
-  cancelar(id: number, motivo: string): Observable<Venda> {
-    return this.http.post<Venda>(`${API}/vendas/${id}/cancelar`, { motivo });
+  cancelar(id: number, motivo: string,
+           autorizacao?: { email: string; senha: string }): Observable<Venda> {
+    return this.http.post<Venda>(`${API}/vendas/${id}/cancelar`, {
+      motivo,
+      ...(autorizacao
+        ? { autorizacaoEmail: autorizacao.email, autorizacaoSenha: autorizacao.senha }
+        : {}),
+    });
   }
 }
 
