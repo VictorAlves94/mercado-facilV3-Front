@@ -207,11 +207,15 @@ export class LojaSelectorComponent implements OnInit, OnDestroy {
           this.lojas.set(lista);
 
           const idSalvo = this.lojaService.getLojaSelecionadaId();
-          if (!idSalvo && lista.length > 0) {
-            this.selecionarLoja(lista[0]);
-          } else if (idSalvo) {
-            const lojaSalva = lista.find(l => l.id === idSalvo);
-            if (lojaSalva) this.lojaNomeAtual.set(lojaSalva.nome);
+          const lojaSalva = lista.find(l => l.id === idSalvo);
+          if (lojaSalva) {
+            this.lojaNomeAtual.set(lojaSalva.nome);
+          } else if (lista.length > 0) {
+            // Sem loja salva (ou salva de outra conta): seleciona a primeira
+            // da lista. Para GERENTE/OPERADOR a lista só traz a própria loja,
+            // então eles já entram com a loja certa selecionada.
+            this.lojaService.setLojaSelecionada(lista[0].id);
+            this.lojaNomeAtual.set(lista[0].nome);
           }
         },
         error: () => console.error('[LojaSelector] Falha ao carregar lojas.')
