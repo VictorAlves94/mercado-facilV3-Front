@@ -112,6 +112,81 @@ período), aba de ações suspeitas e de cancelamentos por operador.
 Cadastro e edição de usuários com perfil (ADMIN, GERENTE ou OPERADOR) e
 loja vinculada, além de ativar/desativar acesso.
 
+### Impressora térmica (`/impressora`) — todos os perfis
+
+Impressão de cupom em impressora térmica ESC/POS (código próprio, sem
+biblioteca: inicialização, codepage WPC1252 para os acentos, negrito,
+alinhamento, tamanho de fonte, QR Code nativo, corte parcial/total e pulso
+da gaveta de dinheiro), em
+[`escpos.ts`](src/app/core/services/escpos.ts) e
+[`impressora.service.ts`](src/app/core/services/impressora.service.ts).
+
+**Como conectar**
+
+1. Ligue a impressora, coloque papel e conecte o cabo USB no computador
+   (ou use a porta serial/COM virtual, se for o caso dela).
+2. Abra o sistema no **Chrome** ou no **Edge**, no computador, e entre na
+   tela **Impressora**.
+3. Toque em **Conectar por USB** (ou **pela porta serial**) e escolha a
+   impressora na lista que o navegador mostra.
+4. Toque em **Imprimir teste** e confira acentos, largura e corte.
+5. Ajuste bobina (58/80mm), corte automático, gaveta e "imprimir ao
+   finalizar a venda". As escolhas ficam salvas no navegador, por usuário
+   e por loja.
+
+**Limites e alternativa**
+
+- WebUSB/WebSerial só existem no Chrome/Edge de computador e exigem página
+  HTTPS (a Vercel já é HTTPS; `localhost` também funciona para testar).
+  Firefox, Safari e celular não conectam direto.
+- Sem conexão direta, o cupom abre na **impressão do navegador**, formatado
+  para a bobina de 58/80mm — basta escolher a impressora térmica na janela
+  do sistema. Nesse modo o QR Code do DANFE sai como texto (chave/URL);
+  desenhado mesmo, só na térmica.
+- Se o Windows já usa a impressora em outro programa, feche esse programa
+  antes de conectar por USB. Na serial, confira a velocidade (o comum é
+  9600) nas configurações da impressora e da tela.
+
+No caixa, o comprovante da venda (itens, total, pagamento e troco) imprime
+sozinho ao finalizar quando a térmica está conectada, e pode ser reimpresso
+pelo botão **Imprimir comprovante**.
+
+### Fiscal / NFC-e (`/fiscal`) — ADMIN e GERENTE
+
+Configuração fiscal da loja (CNPJ com validação, inscrição estadual,
+regime tributário, série e ambiente homologação/produção) e, no cadastro
+de produto, os campos fiscais: NCM, CFOP, CST/CSOSN, origem e alíquotas de
+ICMS/PIS/COFINS (todos opcionais até a loja começar a emitir).
+
+**Segredos nunca no front:** CSC e certificado digital são configurados
+direto no servidor; a tela só mostra se já estão configurados lá.
+
+No caixa, após a venda, o botão **Emitir NFC-e** emite a nota, mostra o
+status (autorizada, contingência, rejeitada, cancelada...), imprime o
+**DANFE** com QR Code e permite cancelar a nota — operador passa pela
+janela de autorização do gerente, igual à sangria e ao cancelamento de
+venda. Enquanto o módulo fiscal do back-end não estiver no ar, essas ações
+mostram a mensagem "O módulo fiscal ainda não está disponível" e a venda
+segue normal.
+
+Contrato de API assumido (ajustar em
+[`fiscal.service.ts`](src/app/core/services/fiscal.service.ts) se o
+back-end fechar nomes diferentes):
+
+| Método e rota | Uso |
+| --- | --- |
+| `GET /fiscal/config` | Configuração fiscal da loja selecionada |
+| `PUT /fiscal/config` | Salva CNPJ, IE, regime, série e ambiente |
+| `POST /fiscal/vendas/{vendaId}/nfce` | Emite a NFC-e da venda |
+| `GET /fiscal/vendas/{vendaId}/nfce` | Status da nota da venda |
+| `GET /fiscal/nfce/{notaId}/danfe` | DANFE em JSON para imprimir |
+| `POST /fiscal/nfce/{notaId}/cancelar` | Cancela com justificativa (+ credenciais do gerente, se operador) |
+
+Os campos fiscais do produto vão no próprio cadastro (`ncm`, `cfop`,
+`cst`, `csosn`, `origem`, `aliquotaIcms`, `aliquotaPis`,
+`aliquotaCofins`), só quando preenchidos.
+
+
 ## Perfis de acesso na interface
 
 O menu lateral e as rotas são filtrados pelo perfil do usuário logado
@@ -127,9 +202,11 @@ O menu lateral e as rotas são filtrados pelo perfil do usuário logado
 | Relatórios | ✅ | ✅ | — |
 | Auditoria | ✅ | — | — |
 | Usuários | ✅ | — | — |
+| Impressora | ✅ | ✅ | ✅ |
+| Fiscal / NFC-e | ✅ | ✅ | — |
 
 Além das telas, operações sensíveis do caixa (sangria, suprimento e
-cancelamento de venda registrada) pedem autorização de ADMIN/GERENTE quando
+cancelamento de venda registrada e cancelamento de NFC-e) pedem autorização de ADMIN/GERENTE quando
 quem opera é um OPERADOR. A interface apenas coleta e envia as credenciais:
 a validação e a regra de negócio ficam no back-end.
 
@@ -215,6 +292,12 @@ deploy na Vercel). Lembre de apontar a constante `API` para a URL pública do
 back-end antes de publicar.
 
 ## Changelog
+
+- **31/12/2026** — Impressora térmica ESC/POS (WebUSB/WebSerial com
+  alternativa pela impressão do navegador), comprovante ao finalizar a
+  venda, telas de configuração da impressora e fiscal da loja, campos
+  fiscais no produto e emissão/cancelamento de NFC-e com DANFE no caixa
+  (aguardando o módulo fiscal do back-end).
 
 - **29/12/2026** — Cancelar venda registrada direto no caixa, com motivo
   obrigatório e autorização do gerente para operador; comprovante da venda
