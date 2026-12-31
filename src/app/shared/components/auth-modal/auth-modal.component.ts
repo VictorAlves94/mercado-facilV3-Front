@@ -5,7 +5,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { HttpClient } from '@angular/common/http';
 
-const API = '/api/v1';
+import { environment } from '../../../environments/environment';
+
+const API = environment.apiUrl;
 
 @Component({
   selector: 'app-auth-modal',
