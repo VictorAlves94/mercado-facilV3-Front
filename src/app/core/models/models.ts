@@ -188,3 +188,112 @@ export interface MovimentacaoCaixa {
   operadorNome: string;
   criadoEm: string;
 }
+// ─── Fiscal / NFC-e ──────────────────────────────────────────
+// Contrato real do back-end (PR #6, módulo fiscal NFC-e).
+// Segredos (CSC, certificado) NUNCA vêm para o front: ficam no servidor.
+
+export type RegimeTributario = 'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL';
+export type AmbienteFiscal = 'HOMOLOGACAO' | 'PRODUCAO';
+
+export interface ConfigFiscalLoja {
+  id?: number;
+  lojaId?: number;
+  cnpj?: string;
+  inscricaoEstadual?: string;
+  razaoSocial?: string;
+  nomeFantasia?: string;
+  logradouro?: string;
+  numeroEndereco?: string;
+  complemento?: string;
+  bairro?: string;
+  codigoMunicipioIbge?: string;
+  municipio?: string;
+  uf?: string;
+  cep?: string;
+  telefone?: string;
+  regimeTributario?: RegimeTributario;
+  serie?: number;
+  proximoNumero?: number;
+  ambiente?: AmbienteFiscal;
+  /** Identificador do CSC (não é o CSC em si, que é segredo do servidor). */
+  cscId?: string;
+  cscConfigurado?: boolean;
+  certificadoConfigurado?: boolean;
+  modoSimulado?: boolean;
+  ativa?: boolean;
+}
+
+/** Dados fiscais do produto (endpoint separado: /fiscal/produtos/{id}). */
+export interface ProdutoFiscal {
+  id?: number;
+  produtoId?: number;
+  ncm: string;
+  cfop: string;
+  cstIcms?: string;
+  csosnIcms?: string;
+  origem: string;
+  aliquotaIcms?: number;
+  cstPis?: string;
+  aliquotaPis?: number;
+  cstCofins?: string;
+  aliquotaCofins?: number;
+  unidadeTributavel?: string;
+}
+
+export type StatusNotaFiscal =
+  | 'AUTORIZADA' | 'CONTINGENCIA' | 'REJEITADA' | 'CANCELADA' | 'PENDENTE';
+
+export interface NotaFiscal {
+  id: number;
+  vendaId: number;
+  lojaId: number;
+  serie?: number;
+  numero?: number;
+  chaveAcesso?: string;
+  status: StatusNotaFiscal;
+  ambiente?: AmbienteFiscal;
+  tipoEmissao?: number;
+  cpfDestinatario?: string;
+  valorTotal?: number;
+  urlQrCode?: string;
+  protocoloAutorizacao?: string;
+  protocoloCancelamento?: string;
+  codigoRetornoSefaz?: string;
+  mensagemRetorno?: string;
+  emitidaEm?: string;
+  autorizadaEm?: string;
+  canceladaEm?: string;
+}
+
+/** DANFE NFC-e em JSON, como o back-end entrega para imprimir. */
+export interface DanfeNfce {
+  razaoSocial?: string;
+  nomeFantasia?: string;
+  cnpj?: string;
+  inscricaoEstadual?: string;
+  enderecoCompleto?: string;
+  municipioUf?: string;
+  serie?: number;
+  numero?: number;
+  chaveAcesso?: string;
+  chaveAcessoFormatada?: string;
+  status?: string;
+  ambiente?: AmbienteFiscal;
+  contingencia?: boolean;
+  emitidaEm?: string;
+  protocoloAutorizacao?: string;
+  cpfDestinatario?: string;
+  itens: {
+    descricao: string; codigoBarras?: string; quantidade: number;
+    unidade?: string; valorUnitario: number; valorTotal: number;
+  }[];
+  valorSubtotal?: number;
+  valorDesconto?: number;
+  valorTotal: number;
+  formaPagamento?: string;
+  valorRecebido?: number;
+  valorTroco?: number;
+  urlQrCode?: string;
+  urlConsulta?: string;
+  mensagem?: string;
+}

@@ -15,6 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
 import { ProdutoService, CategoriaService, LojaService } from '../../core/services/services';
+import { FiscalService } from '../../core/services/fiscal.service';
 import { Produto, Categoria, AlertasEstoque } from '../../core/models/models';
 import { LojaSelectorComponent } from '../loja-selector/loja-selector.component';
 
@@ -261,6 +262,69 @@ import { LojaSelectorComponent } from '../loja-selector/loja-selector.component'
         <mat-form-field appearance="outline" floatLabel="always"><mat-label>Descrição</mat-label>
           <textarea matInput formControlName="descricao" rows="2"></textarea>
         </mat-form-field>
+        <h3 class="fiscal-titulo">Dados fiscais (NFC-e)</h3>
+        <p class="fiscal-ajuda">
+          Necessários para emitir a nota. Na dúvida dos códigos, confirme com o contador.
+          Pode deixar vazio enquanto a loja não emite nota.
+        </p>
+        <div class="form-row">
+          <mat-form-field appearance="outline" floatLabel="always"><mat-label>NCM</mat-label>
+            <input matInput formControlName="ncm" placeholder="0000.00.00" inputmode="numeric"
+                   (input)="mascararNcm($event)">
+            @if (produtoForm.get('ncm')?.hasError('pattern')) {
+              <mat-error>NCM tem 8 números (ex.: 2202.10.00)</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always"><mat-label>CFOP</mat-label>
+            <input matInput formControlName="cfop" placeholder="5102" inputmode="numeric" maxlength="4"
+                   (input)="soNumeros($event, 'cfop', 4)">
+            @if (produtoForm.get('cfop')?.hasError('pattern')) {
+              <mat-error>CFOP tem 4 números (venda dentro do estado costuma ser 5102)</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="form-row">
+          <mat-form-field appearance="outline" floatLabel="always"><mat-label>CSOSN (Simples Nacional)</mat-label>
+            <input matInput formControlName="csosn" placeholder="102" inputmode="numeric" maxlength="3"
+                   (input)="soNumeros($event, 'csosn', 3)">
+            @if (produtoForm.get('csosn')?.hasError('pattern')) {
+              <mat-error>CSOSN tem 3 números (ex.: 102)</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always"><mat-label>CST (outros regimes)</mat-label>
+            <input matInput formControlName="cst" placeholder="00" inputmode="numeric" maxlength="3"
+                   (input)="soNumeros($event, 'cst', 3)">
+            @if (produtoForm.get('cst')?.hasError('pattern')) {
+              <mat-error>CST tem 2 ou 3 números (ex.: 00)</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <mat-form-field appearance="outline" floatLabel="always"><mat-label>Origem da mercadoria</mat-label>
+          <mat-select formControlName="origem">
+            <mat-option [value]="null">Não informar</mat-option>
+            <mat-option [value]="0">0 — Nacional</mat-option>
+            <mat-option [value]="1">1 — Estrangeira (importação direta)</mat-option>
+            <mat-option [value]="2">2 — Estrangeira (comprada no Brasil)</mat-option>
+            <mat-option [value]="3">3 — Nacional com parte importada</mat-option>
+            <mat-option [value]="4">4 — Nacional, processo produtivo básico</mat-option>
+            <mat-option [value]="5">5 — Nacional com pouca importação</mat-option>
+            <mat-option [value]="6">6 — Estrangeira sem similar nacional</mat-option>
+            <mat-option [value]="7">7 — Estrangeira comprada no Brasil, sem similar</mat-option>
+            <mat-option [value]="8">8 — Nacional com muita importação</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <div class="form-row">
+          <mat-form-field appearance="outline" floatLabel="always"><mat-label>Alíquota ICMS %</mat-label>
+            <input matInput type="number" step="0.01" min="0" max="100" formControlName="aliquotaIcms">
+          </mat-form-field>
+          <mat-form-field appearance="outline" floatLabel="always"><mat-label>Alíquota PIS %</mat-label>
+            <input matInput type="number" step="0.01" min="0" max="100" formControlName="aliquotaPis">
+          </mat-form-field>
+        </div>
+        <mat-form-field appearance="outline" floatLabel="always"><mat-label>Alíquota COFINS %</mat-label>
+          <input matInput type="number" step="0.01" min="0" max="100" formControlName="aliquotaCofins">
+        </mat-form-field>
+
         <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.5rem">
           <button mat-stroked-button type="button" (click)="fecharForm()">Cancelar</button>
           <button mat-flat-button color="primary" type="submit" [disabled]="produtoForm.invalid || saving()">
@@ -304,6 +368,9 @@ import { LojaSelectorComponent } from '../loja-selector/loja-selector.component'
       mat-form-field { width: 100%; }
     }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    .fiscal-titulo { font-size: .95rem; font-weight: 700; margin: 1rem 0 .25rem;
+                     padding-top: 1rem; border-top: 1px solid var(--mf-border); }
+    .fiscal-ajuda { font-size: .8rem; color: var(--mf-gray-500); margin: 0 0 .75rem; }
     .alertas-tabs ::ng-deep .mat-mdc-tab-body-wrapper { padding: 0; }
     .w-full { width: 100%; }
     @media (max-width: 1024px) {
@@ -355,6 +422,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   private produtoSvc   = inject(ProdutoService);
   private categoriaSvc = inject(CategoriaService);
   private lojaService  = inject(LojaService);
+  private fiscalSvc    = inject(FiscalService);
   private snack        = inject(MatSnackBar);
   private fb           = inject(FormBuilder);
   private destroy$     = new Subject<void>();
@@ -385,8 +453,32 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     estoqueMinimo:     [10  ,[Validators.required, Validators.min(0)]],
     precoCusto:        [0,  [Validators.required, Validators.min(0.01)]],
     precoVenda:        [0,  [Validators.required, Validators.min(0.01)]],
-    dataValidade:      ['']
+    dataValidade:      [''],
+    // Fiscais (opcionais): vazio = produto ainda sem dado fiscal
+    ncm:           ['', [Validators.pattern(/^\d{4}\.?\d{2}\.?\d{2}$/)]],
+    cfop:          ['', [Validators.pattern(/^\d{4}$/)]],
+    csosn:         ['', [Validators.pattern(/^\d{3}$/)]],
+    cst:           ['', [Validators.pattern(/^\d{2,3}$/)]],
+    origem:        this.fb.control<number | null>(null),
+    aliquotaIcms:  this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100)]),
+    aliquotaPis:   this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100)]),
+    aliquotaCofins: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100)])
   });
+
+  mascararNcm(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const d = input.value.replace(/\D/g, '').slice(0, 8);
+    input.value = d.replace(/^(\d{4})(\d)/, '$1.$2').replace(/^(\d{4}\.\d{2})(\d)/, '$1.$2');
+    this.produtoForm.get('ncm')?.setValue(input.value, { emitEvent: false });
+    this.produtoForm.get('ncm')?.updateValueAndValidity({ emitEvent: false });
+  }
+
+  soNumeros(event: Event, campo: string, maximo: number): void {
+    const input = event.target as HTMLInputElement;
+    input.value = input.value.replace(/\D/g, '').slice(0, maximo);
+    this.produtoForm.get(campo)?.setValue(input.value, { emitEvent: false });
+    this.produtoForm.get(campo)?.updateValueAndValidity({ emitEvent: false });
+  }
 
   ngOnInit() {
     this.carregarCategorias();
@@ -436,13 +528,36 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   abrirForm(p?: Produto) {
     this.editingId.set(p?.id ?? null);
     if (p) {
-      this.produtoForm.patchValue({ ...p, dataValidade: p.dataValidade?.substring(0, 10) ?? '' });
+      this.produtoForm.patchValue({
+        ...p,
+        dataValidade: p.dataValidade?.substring(0, 10) ?? '',
+        ncm: '', cfop: '', csosn: '', cst: '', origem: null,
+        aliquotaIcms: null, aliquotaPis: null, aliquotaCofins: null,
+      });
+      // Dados fiscais ficam em endpoint separado no back-end.
+      this.fiscalSvc.obterProdutoFiscal(p.id).subscribe({
+        next: pf => {
+          if (!pf || this.editingId() !== p.id) return;
+          this.produtoForm.patchValue({
+            ncm: pf.ncm ? pf.ncm.replace(/\D/g, '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : '',
+            cfop: pf.cfop ?? '', csosn: pf.csosnIcms ?? '', cst: pf.cstIcms ?? '',
+            origem: pf.origem !== undefined && pf.origem !== null && pf.origem !== ''
+              ? Number(pf.origem) : null,
+            aliquotaIcms: pf.aliquotaIcms ?? null,
+            aliquotaPis: pf.aliquotaPis ?? null,
+            aliquotaCofins: pf.aliquotaCofins ?? null,
+          });
+        },
+        error: () => { /* sem módulo fiscal: campos ficam vazios */ },
+      });
     } else {
     this.produtoForm.reset({
   quantidadeEstoque: 0,
   estoqueMinimo: 10,
   precoCusto: 0,
-  precoVenda: 0
+  precoVenda: 0,
+  ncm: '', cfop: '', csosn: '', cst: '', origem: null,
+  aliquotaIcms: null, aliquotaPis: null, aliquotaCofins: null
 });
     }
     this.showForm.set(true);
@@ -457,13 +572,40 @@ export class ProdutosComponent implements OnInit, OnDestroy {
 }
     this.saving.set(true);
     const req = { ...this.produtoForm.value } as any;
+    // Fiscal é endpoint separado: tira do produto e salva depois, se preenchido.
+    const fiscal = {
+      ncm: String(req.ncm ?? '').replace(/\D/g, ''),
+      cfop: String(req.cfop ?? '').replace(/\D/g, ''),
+      csosnIcms: String(req.csosn ?? '').replace(/\D/g, '') || undefined,
+      cstIcms: String(req.cst ?? '').replace(/\D/g, '') || undefined,
+      origem: req.origem === null || req.origem === undefined ? '' : String(req.origem),
+      aliquotaIcms: req.aliquotaIcms ?? undefined,
+      aliquotaPis: req.aliquotaPis ?? undefined,
+      aliquotaCofins: req.aliquotaCofins ?? undefined,
+    };
+    for (const campo of ['ncm', 'cfop', 'csosn', 'cst', 'origem',
+                         'aliquotaIcms', 'aliquotaPis', 'aliquotaCofins']) {
+      delete req[campo];
+    }
     const obs = this.editingId()
       ? this.produtoSvc.atualizar(this.editingId()!, req)
       : this.produtoSvc.criar(req);
     obs.subscribe({
-      next:  () => {
-        this.snack.open('Produto salvo com sucesso!', '', { duration: 3000 });
-        this.fecharForm(); this.carregarProdutos(); this.carregarAlertas(); this.saving.set(false);
+      next:  (produtoSalvo) => {
+        const concluir = (msg: string) => {
+          this.snack.open(msg, '', { duration: 4000 });
+          this.fecharForm(); this.carregarProdutos(); this.carregarAlertas(); this.saving.set(false);
+        };
+        if (fiscal.ncm && fiscal.cfop && fiscal.origem !== '') {
+          this.fiscalSvc.salvarProdutoFiscal(produtoSalvo.id, fiscal).subscribe({
+            next: () => concluir('Produto e dados fiscais salvos com sucesso!'),
+            error: (err: Error) => concluir(err.message),
+          });
+        } else if (fiscal.ncm || fiscal.cfop) {
+          concluir('Produto salvo. Para a nota, complete NCM, CFOP e origem nos dados fiscais.');
+        } else {
+          concluir('Produto salvo com sucesso!');
+        }
       },
       error: err => {
         this.snack.open(err.error?.message || 'Erro ao salvar produto', '', { duration: 4000 });

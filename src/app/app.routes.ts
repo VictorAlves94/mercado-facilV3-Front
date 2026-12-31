@@ -43,6 +43,15 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auditoria/auditoria.component').then(m => m.AuditoriaComponent)
       },
       {
+        path: 'impressora',
+        loadComponent: () => import('./features/impressora/impressora.component').then(m => m.ImpressoraComponent)
+      },
+      {
+        path: 'fiscal',
+        canActivate: [roleGuard(['ADMIN', 'GERENTE'])],
+        loadComponent: () => import('./features/fiscal/fiscal.component').then(m => m.FiscalComponent)
+      },
+      {
   path: 'usuarios',
   canActivate: [roleGuard(['ADMIN'])],
   loadComponent: () => import('./features/usuarios/usuarios.component').then(m => m.UsuariosComponent)

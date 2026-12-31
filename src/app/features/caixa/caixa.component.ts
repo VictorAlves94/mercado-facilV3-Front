@@ -14,9 +14,11 @@ import { MatDialogModule } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CaixaService, VendaService, ProdutoService } from '../../core/services/services';
+import { ImpressoraService } from '../../core/services/impressora.service';
+import { FiscalService, rotuloStatusNota } from '../../core/services/fiscal.service';
 import { AuthModalComponent } from '../../shared/components/auth-modal/auth-modal.component';
 import { TokenHelper } from '../../core/interceptors/auth.interceptor';
-import { Caixa, Venda, Produto, FormaPagamento, ItemVendaRequest, MovimentacaoCaixa } from '../../core/models/models';
+import { Caixa, Venda, Produto, FormaPagamento, ItemVendaRequest, MovimentacaoCaixa, NotaFiscal } from '../../core/models/models';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
 
 interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number; }
@@ -331,9 +333,59 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
           @if (ultimaVenda()!.valorTroco > 0) {
             <div class="comp-row troco-ok"><span>Troco</span><strong>{{ ultimaVenda()!.valorTroco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></div>
           }
+          <div class="comp-acoes">
+            <button class="btn-modal" (click)="imprimirComprovante()" [disabled]="imprimindo()">
+              <span class="material-symbols-rounded">print</span>
+              {{ imprimindo() ? 'Imprimindo...' : 'Imprimir comprovante' }}
+            </button>
+            @if (!notaFiscal() || notaFiscal()!.status === 'REJEITADA') {
+              <button class="btn-modal" (click)="emitirNfce()" [disabled]="emitindoNota()">
+                <span class="material-symbols-rounded">receipt_long</span>
+                {{ emitindoNota() ? 'Emitindo nota...' : 'Emitir NFC-e' }}
+              </button>
+            }
+          </div>
+
+          @if (notaFiscal()) {
+            <div class="comp-row" style="margin-top:6px">
+              <span>NFC-e</span>
+              <strong>{{ rotuloNota() }}{{ notaFiscal()!.numero ? ' nº ' + notaFiscal()!.numero : '' }}</strong>
+            </div>
+            @if (notaFiscal()!.mensagemRetorno) {
+              <div class="comp-msg">{{ notaFiscal()!.mensagemRetorno }}</div>
+            }
+            <div class="comp-acoes">
+              @if (notaFiscal()!.status === 'AUTORIZADA' || notaFiscal()!.status === 'CONTINGENCIA') {
+                <button class="btn-modal" (click)="imprimirDanfe()" [disabled]="imprimindo()">
+                  <span class="material-symbols-rounded">qr_code_2</span> Imprimir DANFE
+                </button>
+                <button class="btn-modal danger" (click)="abrirCancelarNota()" [disabled]="cancelandoNota()">
+                  {{ cancelandoNota() ? 'Cancelando nota...' : 'Cancelar NFC-e' }}
+                </button>
+              }
+            </div>
+          }
+
           <button class="btn-modal danger" style="width:100%;margin-top:8px"
             (click)="abrirCancelarVenda()" [disabled]="cancelandoVenda()">
             {{ cancelandoVenda() ? 'Cancelando...' : 'Cancelar esta venda' }}
+          </button>
+        </div>
+      }
+
+      @if (modalCancelamentoNotaAberto()) {
+        <div class="modal-mov">
+          <div class="modal-mov-header">
+            <span>Cancelar NFC-e{{ notaFiscal()?.numero ? ' nº ' + notaFiscal()!.numero : '' }}</span>
+            <button mat-icon-button (click)="modalCancelamentoNotaAberto.set(false)"><mat-icon>close</mat-icon></button>
+          </div>
+          <p style="font-size:12px;margin:0">A SEFAZ só aceita cancelar em até 30 minutos depois da autorização, com justificativa.</p>
+          <input class="motivo-input" [(ngModel)]="motivoCancelamentoNota"
+            placeholder="Justificativa do cancelamento (obrigatória)" maxlength="255">
+          <button mat-flat-button color="warn" class="btn-abrir"
+            (click)="confirmarCancelamentoNota()" [disabled]="cancelandoNota()">
+            <mat-icon>check</mat-icon>
+            {{ cancelandoNota() ? 'Cancelando...' : 'Confirmar cancelamento da nota' }}
           </button>
         </div>
       }
@@ -726,7 +778,7 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
     .btn-finalizar { margin: 10px 12px 0; padding: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--p-gray200); border: 2px solid var(--p-gray200); border-radius: 8px; color: var(--p-text3); font-size: 14px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; cursor: not-allowed; transition: all .2s; font-family: inherit; .material-symbols-rounded { font-size: 20px; font-variation-settings: 'FILL' 1; } &.pronto { background: var(--p-green); border-color: var(--p-green); color: #fff; cursor: pointer; box-shadow: 0 4px 16px rgba(10,124,78,.3); animation: glowBtn 2.5s infinite; &:hover { background: #0b9461; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(10,124,78,.4); } &:active { transform: translateY(0); } } &:disabled:not(.pronto) { opacity: .5; } }
     .acoes-sec { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 8px 12px 0; }
     .btn-sec { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; background: var(--p-white); border: 1px solid var(--p-gray200); border-radius: 5px; color: var(--p-text2); font-size: 10px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all .15s; text-align: center; line-height: 1.3; .material-symbols-rounded { font-size: 18px; } kbd { font-size: 8px; padding: 1px 3px; background: var(--p-gray100); border: 1px solid var(--p-gray200); border-radius: 2px; color: var(--p-text3); } &:hover { background: var(--p-blue-bg); border-color: var(--p-accent); color: var(--p-navy); } &.sangria:hover { background: var(--p-red-bg); border-color: var(--p-red); color: var(--p-red); } &.suprimento:hover { background: var(--p-green-bg); border-color: var(--p-green); color: var(--p-green); } }
-    .comprovante { margin: 8px 12px 0; background: var(--p-green-bg); border-radius: 6px; padding: 10px 12px; border: 1px solid rgba(10,124,78,.2); .comp-header { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--p-green); margin-bottom: 6px; font-size: 13px; .material-symbols-rounded { font-size: 18px; font-variation-settings:'FILL' 1; } } .comp-row { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; color: var(--p-text2); strong { font-family: 'Roboto Mono', monospace; color: var(--p-text); } } .troco-ok strong { color: var(--p-green); } }
+    .comp-acoes { display: flex; gap: 6px; margin-top: 8px; .btn-modal { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; padding: 8px 6px; .material-symbols-rounded { font-size: 15px; } } } .comp-msg { font-size: 11px; color: var(--p-text2); margin-top: 2px; } .comprovante { margin: 8px 12px 0; background: var(--p-green-bg); border-radius: 6px; padding: 10px 12px; border: 1px solid rgba(10,124,78,.2); .comp-header { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--p-green); margin-bottom: 6px; font-size: 13px; .material-symbols-rounded { font-size: 18px; font-variation-settings:'FILL' 1; } } .comp-row { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; color: var(--p-text2); strong { font-family: 'Roboto Mono', monospace; color: var(--p-text); } } .troco-ok strong { color: var(--p-green); } }
     .caixa-info { margin: 8px 12px 0; background: var(--p-white); border-radius: 5px; padding: 8px 12px; border: 1px solid var(--p-gray200); .ci-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--p-text3); padding: 2px 0; strong { color: var(--p-text); font-family: 'Roboto Mono', monospace; } } }
     .mov-lista { margin: 6px 12px 0; display: flex; flex-direction: column; gap: 4px; }
     .mov-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 9px; border-radius: 4px; font-size: .8rem; div { display: flex; flex-direction: column; gap: 1px; } strong { font-size: .82rem; } small { color: var(--p-text3); font-size: .72rem; } span { font-family: 'Roboto Mono', monospace; font-weight: 700; } &.sangria { background: var(--p-red-bg); color: var(--p-red); } &.suprimento { background: var(--p-green-bg); color: var(--p-green); } }
@@ -809,6 +861,8 @@ export class CaixaComponent implements OnInit, OnDestroy {
   private caixaSvc   = inject(CaixaService);
   private vendaSvc   = inject(VendaService);
   private produtoSvc = inject(ProdutoService);
+  private impressora = inject(ImpressoraService);
+  private fiscalSvc  = inject(FiscalService);
   private snack      = inject(MatSnackBar);
 
   // ── Estado do caixa ──
@@ -861,6 +915,14 @@ export class CaixaComponent implements OnInit, OnDestroy {
   cancelandoVenda          = signal(false);
   autorizacaoCancelamento  : { email: string; senha: string } | null = null;
   motivoCancelamento       = '';
+
+  // ── Impressão e NFC-e da última venda ──
+  imprimindo   = signal(false);
+  notaFiscal   = signal<NotaFiscal | null>(null);
+  emitindoNota = signal(false);
+  modalCancelamentoNotaAberto  = signal(false);
+  cancelandoNota               = signal(false);
+  motivoCancelamentoNota       = '';
 
   showModalCancelar = false;
   operador = ''; horaAtual = ''; dataAtual = '';
@@ -1144,7 +1206,7 @@ confirmarFechamentoCaixa(): void {
   confirmarLimpar(): void { if (this.carrinho().length > 0) this.showModalCancelar = true; else this.novaVenda(); }
 
   limparCarrinho(): void {
-    this.carrinho.set([]); this.ultimaVenda.set(null); this.valorRecebido.set(0);
+    this.carrinho.set([]); this.ultimaVenda.set(null); this.notaFiscal.set(null); this.valorRecebido.set(0);
     this.itemSelecionadoIndex = null; this.showModalCancelar = false; this.focarInput();
   }
 
@@ -1167,8 +1229,134 @@ confirmarFechamentoCaixa(): void {
         this.limparCarrinho(); this.ultimaVenda.set(v); this.valorRecebido.set(0);
         this.registrando.set(false); this.audioBeepVenda(); this.verificarCaixa();
         this.snack.open(`✓ Venda ${v.numeroVenda} registrada!`, '', { duration: 3000 });
+        void this.imprimirAoFinalizar(v);
+        this.consultarNotaDaVenda(v.id);
       },
       error: err => { this.snack.open(err.error?.message || 'Erro ao registrar venda', '', { duration: 5000 }); this.registrando.set(false); },
+    });
+  }
+
+  // ── Impressão do comprovante / DANFE e NFC-e ──
+
+  rotuloNota(): string { return rotuloStatusNota(this.notaFiscal()?.status); }
+
+  /** Ao finalizar: imprime sozinho só se a térmica estiver conectada (sem abrir janela do navegador). */
+  private async imprimirAoFinalizar(venda: Venda): Promise<void> {
+    try {
+      const prefs = this.impressora.carregarPreferencias();
+      if (!prefs.imprimirAoFinalizarVenda) return;
+      await this.impressora.tentarReconectar();
+      if (!this.impressora.conectada) return;
+      await this.impressora.imprimirComprovante(venda, this.lojaConfig.nome);
+    } catch (err: any) {
+      this.snack.open(err?.message || 'Não consegui imprimir o comprovante. Use o botão Imprimir comprovante.',
+        '', { duration: 6000 });
+    }
+  }
+
+  async imprimirComprovante(): Promise<void> {
+    const venda = this.ultimaVenda();
+    if (!venda || this.imprimindo()) return;
+    this.imprimindo.set(true);
+    try {
+      await this.impressora.tentarReconectar();
+      const onde = await this.impressora.imprimirComprovante(venda, this.lojaConfig.nome);
+      if (onde === 'navegador') {
+        this.snack.open('Comprovante aberto na impressão do navegador (impressora térmica não conectada).',
+          '', { duration: 4000 });
+      }
+    } catch (err: any) {
+      this.snack.open(err?.message || 'Não consegui imprimir o comprovante.', '', { duration: 6000 });
+    } finally {
+      this.imprimindo.set(false);
+      this.focarInput();
+    }
+  }
+
+  private consultarNotaDaVenda(vendaId: number): void {
+    this.fiscalSvc.notaDaVenda(vendaId).subscribe({
+      next: nota => this.notaFiscal.set(nota),
+      error: () => { /* sem nota/módulo fiscal: o botão Emitir continua disponível */ },
+    });
+  }
+
+  emitirNfce(): void {
+    const venda = this.ultimaVenda();
+    if (!venda || this.emitindoNota()) return;
+    this.emitindoNota.set(true);
+    this.fiscalSvc.emitirNfce(venda.id).subscribe({
+      next: nota => {
+        this.emitindoNota.set(false);
+        this.notaFiscal.set(nota);
+        this.snack.open(rotuloStatusNota(nota.status) +
+          (nota.numero ? ` nº ${nota.numero}` : '') + '.', '', { duration: 5000 });
+        if (nota.status === 'AUTORIZADA' || nota.status === 'CONTINGENCIA') {
+          void this.imprimirDanfe();
+        }
+        this.focarInput();
+      },
+      error: (err: Error) => {
+        this.emitindoNota.set(false);
+        this.snack.open(err.message, '', { duration: 7000 });
+        this.focarInput();
+      },
+    });
+  }
+
+  async imprimirDanfe(): Promise<void> {
+    const nota = this.notaFiscal();
+    if (!nota || this.imprimindo()) return;
+    this.imprimindo.set(true);
+    try {
+      const danfe = await new Promise<any>((resolve, reject) =>
+        this.fiscalSvc.obterDanfe(nota.id).subscribe({ next: resolve, error: reject }));
+      await this.impressora.tentarReconectar();
+      const onde = await this.impressora.imprimirDanfe(danfe);
+      if (onde === 'navegador') {
+        this.snack.open('DANFE aberto na impressão do navegador. O QR Code sai desenhado na impressora térmica.',
+          '', { duration: 5000 });
+      }
+    } catch (err: any) {
+      this.snack.open(err?.message || 'Não consegui imprimir o DANFE.', '', { duration: 6000 });
+    } finally {
+      this.imprimindo.set(false);
+      this.focarInput();
+    }
+  }
+
+  abrirCancelarNota(): void {
+    this.motivoCancelamentoNota = '';
+    // Cancelar NFC-e: o back-end exige ADMIN/GERENTE logado (sem janela de credenciais).
+    if (this.perfilUsuario() === 'OPERADOR') {
+      this.snack.open('Você não tem autorização para esta operação. Peça para o gerente entrar com o login dele para cancelar a nota.',
+        '', { duration: 6000 });
+      return;
+    }
+    this.modalCancelamentoNotaAberto.set(true);
+  }
+
+
+  confirmarCancelamentoNota(): void {
+    const nota = this.notaFiscal();
+    if (!nota) return;
+    if (!this.motivoCancelamentoNota || this.motivoCancelamentoNota.trim().length < 15) {
+      this.snack.open('A justificativa precisa ter pelo menos 15 caracteres (exigência da SEFAZ).',
+        '', { duration: 4500 });
+      return;
+    }
+    this.cancelandoNota.set(true);
+    this.fiscalSvc.cancelarNfce(nota.id, this.motivoCancelamentoNota.trim()).subscribe({
+      next: notaCancelada => {
+        this.cancelandoNota.set(false);
+        this.modalCancelamentoNotaAberto.set(false);
+        this.notaFiscal.set(notaCancelada);
+        this.snack.open('NFC-e cancelada.', '', { duration: 4500 });
+        this.focarInput();
+      },
+      error: (err: Error) => {
+        this.cancelandoNota.set(false);
+        this.snack.open(err.message, '', { duration: 7000 });
+      },
     });
   }
 

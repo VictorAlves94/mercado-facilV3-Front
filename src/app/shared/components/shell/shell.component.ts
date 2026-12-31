@@ -241,6 +241,8 @@ export class ShellComponent implements OnInit, OnDestroy {
     { path: 'financeiro', label: 'Financeiro',  icon: 'account_balance_wallet', roles: ['ADMIN', 'GERENTE'] },
     { path: 'fiado',      label: 'Fiado',       icon: 'book_2',                 roles: ['ADMIN', 'GERENTE', 'OPERADOR'] },
     { path: 'relatorios', label: 'Relatórios',  icon: 'bar_chart',              roles: ['ADMIN', 'GERENTE'] },
+    { path: 'impressora', label: 'Impressora',  icon: 'print',                  roles: ['ADMIN', 'GERENTE', 'OPERADOR'] },
+    { path: 'fiscal',     label: 'Fiscal / NFC-e', icon: 'receipt_long',        roles: ['ADMIN', 'GERENTE'] },
     { path: 'auditoria',  label: 'Auditoria',   icon: 'manage_search',          roles: ['ADMIN'] },
     { path: 'usuarios',   label: 'Usuários',    icon: 'manage_accounts',        roles: ['ADMIN'] },
   ];
