@@ -336,13 +336,13 @@ export class ImpressoraService {
       linhas.push({ texto: 'Pendente de autorização', centro: true });
     }
 
-    linhas.push({ texto: danfe.emitenteNome || 'Emitente', negrito: true, centro: true, grande: true });
-    if (danfe.emitenteCnpj) linhas.push({ texto: `CNPJ ${danfe.emitenteCnpj}`, centro: true });
-    if (danfe.emitenteInscricaoEstadual) {
-      linhas.push({ texto: `IE ${danfe.emitenteInscricaoEstadual}`, centro: true });
+    linhas.push({ texto: danfe.nomeFantasia || danfe.razaoSocial || 'Emitente', negrito: true, centro: true, grande: true });
+    if (danfe.cnpj) linhas.push({ texto: `CNPJ ${danfe.cnpj}`, centro: true });
+    if (danfe.inscricaoEstadual) {
+      linhas.push({ texto: `IE ${danfe.inscricaoEstadual}`, centro: true });
     }
-    if (danfe.emitenteEndereco) {
-      for (const parte of quebrarTexto(danfe.emitenteEndereco, colunas)) {
+    if (danfe.enderecoCompleto) {
+      for (const parte of quebrarTexto(danfe.enderecoCompleto, colunas)) {
         linhas.push({ texto: parte, centro: true });
       }
     }
@@ -361,19 +361,22 @@ export class ImpressoraService {
     }
 
     linhas.push({ texto: '', separador: true });
+    if (danfe.valorDesconto && danfe.valorDesconto > 0) {
+      linhas.push({ texto: linhaDuasColunas('Subtotal', moeda(danfe.valorSubtotal ?? danfe.valorTotal), colunas) });
+      linhas.push({ texto: linhaDuasColunas('Desconto', '- ' + moeda(danfe.valorDesconto), colunas) });
+    }
     linhas.push({ texto: `TOTAL ${moeda(danfe.valorTotal)}`, negrito: true, grande: true, centro: true });
-    for (const pag of danfe.pagamentos ?? []) {
+    if (danfe.formaPagamento) {
       linhas.push({
-        texto: linhaDuasColunas(FORMAS_PAGAMENTO[pag.forma] ?? pag.forma, moeda(pag.valor), colunas),
+        texto: linhaDuasColunas(FORMAS_PAGAMENTO[danfe.formaPagamento] ?? danfe.formaPagamento,
+          moeda(danfe.valorTotal), colunas),
       });
+    }
+    if (danfe.valorRecebido && danfe.valorRecebido > 0) {
+      linhas.push({ texto: linhaDuasColunas('Recebido', moeda(danfe.valorRecebido), colunas) });
     }
     if (danfe.valorTroco && danfe.valorTroco > 0) {
       linhas.push({ texto: linhaDuasColunas('Troco', moeda(danfe.valorTroco), colunas) });
-    }
-    if (danfe.tributosAproximados !== undefined && danfe.tributosAproximados !== null) {
-      linhas.push({
-        texto: linhaDuasColunas('Tributos aprox.', moeda(danfe.tributosAproximados), colunas),
-      });
     }
     linhas.push({ texto: '', separador: true });
 
@@ -382,16 +385,16 @@ export class ImpressoraService {
         texto: `NFC-e nº ${danfe.numero}  Série ${danfe.serie ?? '-'}`, centro: true, negrito: true,
       });
     }
-    if (danfe.dataEmissao) linhas.push({ texto: this.formatarData(danfe.dataEmissao), centro: true });
-    if (danfe.protocolo) linhas.push({ texto: `Protocolo ${danfe.protocolo}`, centro: true });
-    if (danfe.consumidorDocumento) {
-      linhas.push({ texto: `Consumidor: ${danfe.consumidorDocumento}`, centro: true });
+    if (danfe.emitidaEm) linhas.push({ texto: this.formatarData(danfe.emitidaEm), centro: true });
+    if (danfe.protocoloAutorizacao) linhas.push({ texto: `Protocolo ${danfe.protocoloAutorizacao}`, centro: true });
+    if (danfe.cpfDestinatario) {
+      linhas.push({ texto: `Consumidor: ${danfe.cpfDestinatario}`, centro: true });
     } else {
       linhas.push({ texto: 'Consumidor não identificado', centro: true });
     }
     if (danfe.chaveAcesso) {
       linhas.push({ texto: 'Chave de acesso:', centro: true });
-      for (const parte of quebrarTexto(this.agruparChave(danfe.chaveAcesso), colunas)) {
+      for (const parte of quebrarTexto(danfe.chaveAcessoFormatada || this.agruparChave(danfe.chaveAcesso), colunas)) {
         linhas.push({ texto: parte, centro: true });
       }
     }
@@ -401,8 +404,14 @@ export class ImpressoraService {
         linhas.push({ texto: parte, centro: true });
       }
     }
-    if (danfe.qrCodeUrl) {
-      linhas.push({ texto: '', qrCode: danfe.qrCodeUrl });
+    if (danfe.urlQrCode) {
+      linhas.push({ texto: '', qrCode: danfe.urlQrCode });
+    }
+    if (danfe.municipioUf) linhas.push({ texto: danfe.municipioUf, centro: true });
+    if (danfe.mensagem) {
+      for (const parte of quebrarTexto(danfe.mensagem, colunas)) {
+        linhas.push({ texto: parte, centro: true });
+      }
     }
     return linhas;
   }

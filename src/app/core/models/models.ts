@@ -22,10 +22,6 @@ export interface Produto {
   quantidadeEstoque: number; estoqueMinimo: number;
   precoCusto: number; precoVenda: number; margem: number;
   dataValidade: string;
-  // Campos fiscais (opcionais; vazios enquanto a loja não emite NFC-e)
-  ncm?: string; cfop?: string; cst?: string; csosn?: string;
-  origem?: number;
-  aliquotaIcms?: number; aliquotaPis?: number; aliquotaCofins?: number;
   ativo: boolean; estoqueBaixo: boolean; estoqueZerado: boolean;
   validadeProxima: boolean; vencido: boolean;
   criadoEm: string; atualizadoEm: string;
@@ -35,9 +31,6 @@ export interface ProdutoRequest {
   codigoBarras?: string; nome: string; descricao?: string;
   categoriaId?: number; quantidadeEstoque: number; estoqueMinimo?: number;
   precoCusto: number; precoVenda: number; dataValidade?: string;
-  ncm?: string; cfop?: string; cst?: string; csosn?: string;
-  origem?: number;
-  aliquotaIcms?: number; aliquotaPis?: number; aliquotaCofins?: number;
 }
 
 export interface AlertasEstoque {
@@ -196,67 +189,111 @@ export interface MovimentacaoCaixa {
   criadoEm: string;
 }
 // ─── Fiscal / NFC-e ──────────────────────────────────────────
-// Contrato assumido com o back-end (módulo fiscal em construção
-// em paralelo). Ver FiscalService para os endpoints. Segredos
-// (CSC, certificado) NUNCA vêm para o front: ficam no servidor.
+// Contrato real do back-end (PR #6, módulo fiscal NFC-e).
+// Segredos (CSC, certificado) NUNCA vêm para o front: ficam no servidor.
 
 export type RegimeTributario = 'SIMPLES_NACIONAL' | 'LUCRO_PRESUMIDO' | 'LUCRO_REAL';
 export type AmbienteFiscal = 'HOMOLOGACAO' | 'PRODUCAO';
 
 export interface ConfigFiscalLoja {
+  id?: number;
+  lojaId?: number;
   cnpj?: string;
   inscricaoEstadual?: string;
+  razaoSocial?: string;
+  nomeFantasia?: string;
+  logradouro?: string;
+  numeroEndereco?: string;
+  complemento?: string;
+  bairro?: string;
+  codigoMunicipioIbge?: string;
+  municipio?: string;
+  uf?: string;
+  cep?: string;
+  telefone?: string;
   regimeTributario?: RegimeTributario;
-  serieNfce?: number;
+  serie?: number;
+  proximoNumero?: number;
   ambiente?: AmbienteFiscal;
-  /** Só leitura: o servidor informa se já tem CSC/certificado, sem mostrar os valores. */
+  /** Identificador do CSC (não é o CSC em si, que é segredo do servidor). */
+  cscId?: string;
   cscConfigurado?: boolean;
   certificadoConfigurado?: boolean;
-  certificadoValidoAte?: string;
+  modoSimulado?: boolean;
+  ativa?: boolean;
+}
+
+/** Dados fiscais do produto (endpoint separado: /fiscal/produtos/{id}). */
+export interface ProdutoFiscal {
+  id?: number;
+  produtoId?: number;
+  ncm: string;
+  cfop: string;
+  cstIcms?: string;
+  csosnIcms?: string;
+  origem: string;
+  aliquotaIcms?: number;
+  cstPis?: string;
+  aliquotaPis?: number;
+  cstCofins?: string;
+  aliquotaCofins?: number;
+  unidadeTributavel?: string;
 }
 
 export type StatusNotaFiscal =
-  | 'AUTORIZADA' | 'CONTINGENCIA' | 'REJEITADA' | 'CANCELADA' | 'PENDENTE' | 'DENEGADA';
+  | 'AUTORIZADA' | 'CONTINGENCIA' | 'REJEITADA' | 'CANCELADA' | 'PENDENTE';
 
 export interface NotaFiscal {
   id: number;
   vendaId: number;
-  status: StatusNotaFiscal;
-  numero?: number;
+  lojaId: number;
   serie?: number;
+  numero?: number;
   chaveAcesso?: string;
-  protocolo?: string;
-  /** URL completa do QR Code do DANFE (montada pelo back-end). */
-  qrCodeUrl?: string;
-  /** URL de consulta pública da nota, quando o back-end mandar. */
-  urlConsulta?: string;
-  mensagem?: string;
+  status: StatusNotaFiscal;
+  ambiente?: AmbienteFiscal;
+  tipoEmissao?: number;
+  cpfDestinatario?: string;
+  valorTotal?: number;
+  urlQrCode?: string;
+  protocoloAutorizacao?: string;
+  protocoloCancelamento?: string;
+  codigoRetornoSefaz?: string;
+  mensagemRetorno?: string;
   emitidaEm?: string;
+  autorizadaEm?: string;
   canceladaEm?: string;
 }
 
-/** DANFE simplificado em JSON, como o back-end entrega para imprimir. */
+/** DANFE NFC-e em JSON, como o back-end entrega para imprimir. */
 export interface DanfeNfce {
-  emitenteNome?: string;
-  emitenteCnpj?: string;
-  emitenteInscricaoEstadual?: string;
-  emitenteEndereco?: string;
-  numero?: number;
+  razaoSocial?: string;
+  nomeFantasia?: string;
+  cnpj?: string;
+  inscricaoEstadual?: string;
+  enderecoCompleto?: string;
+  municipioUf?: string;
   serie?: number;
+  numero?: number;
   chaveAcesso?: string;
-  protocolo?: string;
-  dataEmissao?: string;
+  chaveAcessoFormatada?: string;
+  status?: string;
   ambiente?: AmbienteFiscal;
   contingencia?: boolean;
-  qrCodeUrl?: string;
-  urlConsulta?: string;
-  consumidorDocumento?: string;
+  emitidaEm?: string;
+  protocoloAutorizacao?: string;
+  cpfDestinatario?: string;
   itens: {
-    codigo?: string; descricao: string; quantidade: number;
-    valorUnitario: number; valorTotal: number;
+    descricao: string; codigoBarras?: string; quantidade: number;
+    unidade?: string; valorUnitario: number; valorTotal: number;
   }[];
+  valorSubtotal?: number;
+  valorDesconto?: number;
   valorTotal: number;
-  pagamentos?: { forma: string; valor: number }[];
+  formaPagamento?: string;
+  valorRecebido?: number;
   valorTroco?: number;
-  tributosAproximados?: number;
+  urlQrCode?: string;
+  urlConsulta?: string;
+  mensagem?: string;
 }

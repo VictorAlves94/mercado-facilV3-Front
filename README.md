@@ -153,9 +153,10 @@ pelo botão **Imprimir comprovante**.
 
 ### Fiscal / NFC-e (`/fiscal`) — ADMIN e GERENTE
 
-Configuração fiscal da loja (CNPJ com validação, inscrição estadual,
-regime tributário, série e ambiente homologação/produção) e, no cadastro
-de produto, os campos fiscais: NCM, CFOP, CST/CSOSN, origem e alíquotas de
+Configuração fiscal da loja (CNPJ com validação, inscrição estadual, razão
+social, endereço completo, município/UF/IBGE, regime tributário, série,
+identificador do CSC e ambiente homologação/produção) e, no cadastro de
+produto, os campos fiscais: NCM, CFOP, CST/CSOSN, origem e alíquotas de
 ICMS/PIS/COFINS (todos opcionais até a loja começar a emitir).
 
 **Segredos nunca no front:** CSC e certificado digital são configurados
@@ -163,28 +164,27 @@ direto no servidor; a tela só mostra se já estão configurados lá.
 
 No caixa, após a venda, o botão **Emitir NFC-e** emite a nota, mostra o
 status (autorizada, contingência, rejeitada, cancelada...), imprime o
-**DANFE** com QR Code e permite cancelar a nota — operador passa pela
-janela de autorização do gerente, igual à sangria e ao cancelamento de
-venda. Enquanto o módulo fiscal do back-end não estiver no ar, essas ações
+**DANFE** com QR Code e permite cancelar a nota — cancelar exige
+ADMIN/GERENTE logado (o operador é orientado a pedir o login do gerente). Enquanto o módulo fiscal do back-end não estiver no ar, essas ações
 mostram a mensagem "O módulo fiscal ainda não está disponível" e a venda
 segue normal.
 
-Contrato de API assumido (ajustar em
-[`fiscal.service.ts`](src/app/core/services/fiscal.service.ts) se o
-back-end fechar nomes diferentes):
+Contrato de API real do back-end (módulo fiscal NFC-e), concentrado em
+[`fiscal.service.ts`](src/app/core/services/fiscal.service.ts):
 
 | Método e rota | Uso |
 | --- | --- |
-| `GET /fiscal/config` | Configuração fiscal da loja selecionada |
-| `PUT /fiscal/config` | Salva CNPJ, IE, regime, série e ambiente |
-| `POST /fiscal/vendas/{vendaId}/nfce` | Emite a NFC-e da venda |
-| `GET /fiscal/vendas/{vendaId}/nfce` | Status da nota da venda |
-| `GET /fiscal/nfce/{notaId}/danfe` | DANFE em JSON para imprimir |
-| `POST /fiscal/nfce/{notaId}/cancelar` | Cancela com justificativa (+ credenciais do gerente, se operador) |
+| `GET /fiscal/lojas/{lojaId}/configuracao` | Configuração fiscal da loja selecionada |
+| `PUT /fiscal/lojas/{lojaId}/configuracao` | Salva os dados fiscais da loja (sem segredos) |
+| `GET /fiscal/produtos/{produtoId}` | Dados fiscais do produto |
+| `PUT /fiscal/produtos/{produtoId}` | Salva NCM, CFOP, CST/CSOSN, origem e alíquotas |
+| `POST /fiscal/vendas/{vendaId}/emitir` | Emite a NFC-e da venda |
+| `GET /fiscal/notas?lojaId=` | Notas da loja (status da nota da venda) |
+| `GET /fiscal/notas/{notaId}/danfe` | DANFE em JSON para imprimir |
+| `POST /fiscal/notas/{notaId}/cancelar` | Cancela com justificativa (ADMIN/GERENTE logado) |
 
-Os campos fiscais do produto vão no próprio cadastro (`ncm`, `cfop`,
-`cst`, `csosn`, `origem`, `aliquotaIcms`, `aliquotaPis`,
-`aliquotaCofins`), só quando preenchidos.
+Os campos fiscais do produto são salvos no endpoint fiscal separado, logo
+após salvar o produto, quando NCM, CFOP e origem estão preenchidos.
 
 
 ## Perfis de acesso na interface
@@ -206,7 +206,7 @@ O menu lateral e as rotas são filtrados pelo perfil do usuário logado
 | Fiscal / NFC-e | ✅ | ✅ | — |
 
 Além das telas, operações sensíveis do caixa (sangria, suprimento e
-cancelamento de venda registrada e cancelamento de NFC-e) pedem autorização de ADMIN/GERENTE quando
+cancelamento de venda registrada) pedem autorização de ADMIN/GERENTE quando
 quem opera é um OPERADOR. A interface apenas coleta e envia as credenciais:
 a validação e a regra de negócio ficam no back-end.
 
@@ -297,7 +297,7 @@ back-end antes de publicar.
   alternativa pela impressão do navegador), comprovante ao finalizar a
   venda, telas de configuração da impressora e fiscal da loja, campos
   fiscais no produto e emissão/cancelamento de NFC-e com DANFE no caixa
-  (aguardando o módulo fiscal do back-end).
+  (adaptadas ao contrato real do módulo fiscal do back-end).
 
 - **29/12/2026** — Cancelar venda registrada direto no caixa, com motivo
   obrigatório e autorização do gerente para operador; comprovante da venda

@@ -351,8 +351,8 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
               <span>NFC-e</span>
               <strong>{{ rotuloNota() }}{{ notaFiscal()!.numero ? ' nº ' + notaFiscal()!.numero : '' }}</strong>
             </div>
-            @if (notaFiscal()!.mensagem) {
-              <div class="comp-msg">{{ notaFiscal()!.mensagem }}</div>
+            @if (notaFiscal()!.mensagemRetorno) {
+              <div class="comp-msg">{{ notaFiscal()!.mensagemRetorno }}</div>
             }
             <div class="comp-acoes">
               @if (notaFiscal()!.status === 'AUTORIZADA' || notaFiscal()!.status === 'CONTINGENCIA') {
@@ -373,11 +373,6 @@ interface CarrinhoItem { produto: Produto; quantidade: number; subtotal: number;
         </div>
       }
 
-      @if (mostrarAuthCancelamentoNota()) {
-        <app-auth-modal
-          [descricao]="'Autorizar cancelamento da NFC-e'"
-          (autorizado)="onCancelamentoNotaAutorizado($event)" (cancelado)="mostrarAuthCancelamentoNota.set(false)" />
-      }
       @if (modalCancelamentoNotaAberto()) {
         <div class="modal-mov">
           <div class="modal-mov-header">
@@ -925,10 +920,8 @@ export class CaixaComponent implements OnInit, OnDestroy {
   imprimindo   = signal(false);
   notaFiscal   = signal<NotaFiscal | null>(null);
   emitindoNota = signal(false);
-  mostrarAuthCancelamentoNota  = signal(false);
   modalCancelamentoNotaAberto  = signal(false);
   cancelandoNota               = signal(false);
-  autorizacaoCancelamentoNota  : { email: string; senha: string } | null = null;
   motivoCancelamentoNota       = '';
 
   showModalCancelar = false;
@@ -1333,16 +1326,15 @@ confirmarFechamentoCaixa(): void {
 
   abrirCancelarNota(): void {
     this.motivoCancelamentoNota = '';
-    this.autorizacaoCancelamentoNota = null;
-    if (this.perfilUsuario() === 'OPERADOR') this.mostrarAuthCancelamentoNota.set(true);
-    else this.modalCancelamentoNotaAberto.set(true);
-  }
-
-  onCancelamentoNotaAutorizado(cred: { email: string; senha: string }): void {
-    this.autorizacaoCancelamentoNota = cred;
-    this.mostrarAuthCancelamentoNota.set(false);
+    // Cancelar NFC-e: o back-end exige ADMIN/GERENTE logado (sem janela de credenciais).
+    if (this.perfilUsuario() === 'OPERADOR') {
+      this.snack.open('Você não tem autorização para esta operação. Peça para o gerente entrar com o login dele para cancelar a nota.',
+        '', { duration: 6000 });
+      return;
+    }
     this.modalCancelamentoNotaAberto.set(true);
   }
+
 
   confirmarCancelamentoNota(): void {
     const nota = this.notaFiscal();
@@ -1353,13 +1345,11 @@ confirmarFechamentoCaixa(): void {
       return;
     }
     this.cancelandoNota.set(true);
-    this.fiscalSvc.cancelarNfce(nota.id, this.motivoCancelamentoNota.trim(),
-      this.autorizacaoCancelamentoNota ?? undefined).subscribe({
+    this.fiscalSvc.cancelarNfce(nota.id, this.motivoCancelamentoNota.trim()).subscribe({
       next: notaCancelada => {
         this.cancelandoNota.set(false);
         this.modalCancelamentoNotaAberto.set(false);
         this.notaFiscal.set(notaCancelada);
-        this.autorizacaoCancelamentoNota = null;
         this.snack.open('NFC-e cancelada.', '', { duration: 4500 });
         this.focarInput();
       },

@@ -15,6 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
 import { ProdutoService, CategoriaService, LojaService } from '../../core/services/services';
+import { FiscalService } from '../../core/services/fiscal.service';
 import { Produto, Categoria, AlertasEstoque } from '../../core/models/models';
 import { LojaSelectorComponent } from '../loja-selector/loja-selector.component';
 
@@ -421,6 +422,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   private produtoSvc   = inject(ProdutoService);
   private categoriaSvc = inject(CategoriaService);
   private lojaService  = inject(LojaService);
+  private fiscalSvc    = inject(FiscalService);
   private snack        = inject(MatSnackBar);
   private fb           = inject(FormBuilder);
   private destroy$     = new Subject<void>();
@@ -529,12 +531,24 @@ export class ProdutosComponent implements OnInit, OnDestroy {
       this.produtoForm.patchValue({
         ...p,
         dataValidade: p.dataValidade?.substring(0, 10) ?? '',
-        ncm: p.ncm ? p.ncm.replace(/\D/g, '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : '',
-        cfop: p.cfop ?? '', csosn: p.csosn ?? '', cst: p.cst ?? '',
-        origem: p.origem ?? null,
-        aliquotaIcms: p.aliquotaIcms ?? null,
-        aliquotaPis: p.aliquotaPis ?? null,
-        aliquotaCofins: p.aliquotaCofins ?? null,
+        ncm: '', cfop: '', csosn: '', cst: '', origem: null,
+        aliquotaIcms: null, aliquotaPis: null, aliquotaCofins: null,
+      });
+      // Dados fiscais ficam em endpoint separado no back-end.
+      this.fiscalSvc.obterProdutoFiscal(p.id).subscribe({
+        next: pf => {
+          if (!pf || this.editingId() !== p.id) return;
+          this.produtoForm.patchValue({
+            ncm: pf.ncm ? pf.ncm.replace(/\D/g, '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : '',
+            cfop: pf.cfop ?? '', csosn: pf.csosnIcms ?? '', cst: pf.cstIcms ?? '',
+            origem: pf.origem !== undefined && pf.origem !== null && pf.origem !== ''
+              ? Number(pf.origem) : null,
+            aliquotaIcms: pf.aliquotaIcms ?? null,
+            aliquotaPis: pf.aliquotaPis ?? null,
+            aliquotaCofins: pf.aliquotaCofins ?? null,
+          });
+        },
+        error: () => { /* sem módulo fiscal: campos ficam vazios */ },
       });
     } else {
     this.produtoForm.reset({
@@ -558,21 +572,40 @@ export class ProdutosComponent implements OnInit, OnDestroy {
 }
     this.saving.set(true);
     const req = { ...this.produtoForm.value } as any;
-    // Fiscal: manda só o que foi preenchido, NCM/CFOP/CST/CSOSN só com números.
-    for (const campo of ['ncm', 'cfop', 'csosn', 'cst']) {
-      const digitos = String(req[campo] ?? '').replace(/\D/g, '');
-      if (digitos) req[campo] = digitos; else delete req[campo];
-    }
-    for (const campo of ['origem', 'aliquotaIcms', 'aliquotaPis', 'aliquotaCofins']) {
-      if (req[campo] === null || req[campo] === undefined || req[campo] === '') delete req[campo];
+    // Fiscal é endpoint separado: tira do produto e salva depois, se preenchido.
+    const fiscal = {
+      ncm: String(req.ncm ?? '').replace(/\D/g, ''),
+      cfop: String(req.cfop ?? '').replace(/\D/g, ''),
+      csosnIcms: String(req.csosn ?? '').replace(/\D/g, '') || undefined,
+      cstIcms: String(req.cst ?? '').replace(/\D/g, '') || undefined,
+      origem: req.origem === null || req.origem === undefined ? '' : String(req.origem),
+      aliquotaIcms: req.aliquotaIcms ?? undefined,
+      aliquotaPis: req.aliquotaPis ?? undefined,
+      aliquotaCofins: req.aliquotaCofins ?? undefined,
+    };
+    for (const campo of ['ncm', 'cfop', 'csosn', 'cst', 'origem',
+                         'aliquotaIcms', 'aliquotaPis', 'aliquotaCofins']) {
+      delete req[campo];
     }
     const obs = this.editingId()
       ? this.produtoSvc.atualizar(this.editingId()!, req)
       : this.produtoSvc.criar(req);
     obs.subscribe({
-      next:  () => {
-        this.snack.open('Produto salvo com sucesso!', '', { duration: 3000 });
-        this.fecharForm(); this.carregarProdutos(); this.carregarAlertas(); this.saving.set(false);
+      next:  (produtoSalvo) => {
+        const concluir = (msg: string) => {
+          this.snack.open(msg, '', { duration: 4000 });
+          this.fecharForm(); this.carregarProdutos(); this.carregarAlertas(); this.saving.set(false);
+        };
+        if (fiscal.ncm && fiscal.cfop && fiscal.origem !== '') {
+          this.fiscalSvc.salvarProdutoFiscal(produtoSalvo.id, fiscal).subscribe({
+            next: () => concluir('Produto e dados fiscais salvos com sucesso!'),
+            error: (err: Error) => concluir(err.message),
+          });
+        } else if (fiscal.ncm || fiscal.cfop) {
+          concluir('Produto salvo. Para a nota, complete NCM, CFOP e origem nos dados fiscais.');
+        } else {
+          concluir('Produto salvo com sucesso!');
+        }
       },
       error: err => {
         this.snack.open(err.error?.message || 'Erro ao salvar produto', '', { duration: 4000 });

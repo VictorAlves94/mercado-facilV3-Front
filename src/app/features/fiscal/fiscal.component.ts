@@ -73,6 +73,69 @@ export function mascararCnpj(valor: string): string {
         </label>
 
         <label class="campo">
+          <span>Razão social *</span>
+          <input formControlName="razaoSocial" placeholder="Nome da empresa no CNPJ">
+        </label>
+
+        <label class="campo">
+          <span>Nome fantasia</span>
+          <input formControlName="nomeFantasia" placeholder="Nome da loja na fachada">
+        </label>
+
+        <label class="campo">
+          <span>Logradouro *</span>
+          <input formControlName="logradouro" placeholder="Rua, avenida...">
+        </label>
+
+        <label class="campo">
+          <span>Número *</span>
+          <input formControlName="numeroEndereco" placeholder="Número do endereço">
+        </label>
+
+        <label class="campo">
+          <span>Complemento</span>
+          <input formControlName="complemento" placeholder="Loja, sala... (se tiver)">
+        </label>
+
+        <label class="campo">
+          <span>Bairro *</span>
+          <input formControlName="bairro">
+        </label>
+
+        <label class="campo">
+          <span>Município *</span>
+          <input formControlName="municipio">
+        </label>
+
+        <label class="campo">
+          <span>UF *</span>
+          <input formControlName="uf" maxlength="2" placeholder="DF" style="text-transform:uppercase">
+        </label>
+
+        <label class="campo">
+          <span>Código do município (IBGE) *</span>
+          <input formControlName="codigoMunicipioIbge" placeholder="7 números (ex.: 5300108)"
+                 inputmode="numeric" (input)="soNumeros($event, 'codigoMunicipioIbge', 7)">
+          <small class="ajuda">O contador informa esse código; ele identifica a cidade na nota.</small>
+        </label>
+
+        <label class="campo">
+          <span>CEP *</span>
+          <input formControlName="cep" placeholder="00000-000" inputmode="numeric">
+        </label>
+
+        <label class="campo">
+          <span>Telefone</span>
+          <input formControlName="telefone" inputmode="tel">
+        </label>
+
+        <label class="campo">
+          <span>Identificador do CSC</span>
+          <input formControlName="cscId" placeholder="Ex.: 000001" inputmode="numeric">
+          <small class="ajuda">Só o identificador. O CSC em si é segredo e fica no servidor.</small>
+        </label>
+
+        <label class="campo">
           <span>Regime tributário *</span>
           <select formControlName="regimeTributario">
             <option value="SIMPLES_NACIONAL">Simples Nacional</option>
@@ -84,9 +147,9 @@ export function mascararCnpj(valor: string): string {
 
         <label class="campo">
           <span>Série da NFC-e *</span>
-          <input type="number" formControlName="serieNfce" min="1" max="999">
+          <input type="number" formControlName="serie" min="1" max="999">
           <small class="ajuda">Normalmente 1. Só muda se a SEFAZ/contador pedir outra série.</small>
-          @if (form.get('serieNfce')?.touched && form.get('serieNfce')?.invalid) {
+          @if (form.get('serie')?.touched && form.get('serie')?.invalid) {
             <small class="erro">A série vai de 1 a 999.</small>
           }
         </label>
@@ -114,8 +177,8 @@ export function mascararCnpj(valor: string): string {
             <p class="status-segredo">
               CSC no servidor: <strong>{{ configCarregada()!.cscConfigurado ? 'configurado' : 'ainda não configurado' }}</strong>
               · Certificado: <strong>{{ configCarregada()!.certificadoConfigurado ? 'configurado' : 'ainda não configurado' }}</strong>
-              @if (configCarregada()!.certificadoValidoAte) {
-                (válido até {{ configCarregada()!.certificadoValidoAte | date:'dd/MM/yyyy' }})
+              @if (configCarregada()!.modoSimulado) {
+                · <strong>Modo simulado ligado no servidor</strong> (nenhuma nota de verdade é emitida)
               }
             </p>
           }
@@ -181,8 +244,20 @@ export class FiscalComponent implements OnInit {
   form = this.fb.group({
     cnpj: ['', [Validators.required, () => null]],
     inscricaoEstadual: ['', [Validators.required, Validators.pattern(/^\d{5,14}$/)]],
+    razaoSocial: ['', Validators.required],
+    nomeFantasia: [''],
+    logradouro: ['', Validators.required],
+    numeroEndereco: ['', Validators.required],
+    complemento: [''],
+    bairro: ['', Validators.required],
+    codigoMunicipioIbge: ['', [Validators.required, Validators.pattern(/^\d{7}$/)]],
+    municipio: ['', Validators.required],
+    uf: ['', [Validators.required, Validators.pattern(/^[A-Za-z]{2}$/)]],
+    cep: ['', Validators.required],
+    telefone: [''],
+    cscId: [''],
     regimeTributario: ['SIMPLES_NACIONAL', Validators.required],
-    serieNfce: [1, [Validators.required, Validators.min(1), Validators.max(999)]],
+    serie: [1, [Validators.required, Validators.min(1), Validators.max(999)]],
     ambiente: ['HOMOLOGACAO', Validators.required],
   });
 
@@ -197,8 +272,20 @@ export class FiscalComponent implements OnInit {
         this.form.patchValue({
           cnpj: config.cnpj ? mascararCnpj(config.cnpj) : '',
           inscricaoEstadual: config.inscricaoEstadual ?? '',
+          razaoSocial: config.razaoSocial ?? '',
+          nomeFantasia: config.nomeFantasia ?? '',
+          logradouro: config.logradouro ?? '',
+          numeroEndereco: config.numeroEndereco ?? '',
+          complemento: config.complemento ?? '',
+          bairro: config.bairro ?? '',
+          codigoMunicipioIbge: config.codigoMunicipioIbge ?? '',
+          municipio: config.municipio ?? '',
+          uf: config.uf ?? '',
+          cep: config.cep ?? '',
+          telefone: config.telefone ?? '',
+          cscId: config.cscId ?? '',
           regimeTributario: config.regimeTributario ?? 'SIMPLES_NACIONAL',
-          serieNfce: config.serieNfce ?? 1,
+          serie: config.serie ?? 1,
           ambiente: config.ambiente ?? 'HOMOLOGACAO',
         });
       },
@@ -217,9 +304,9 @@ export class FiscalComponent implements OnInit {
     this.form.get('cnpj')?.updateValueAndValidity({ emitEvent: false });
   }
 
-  soNumeros(event: Event, campo: string): void {
+  soNumeros(event: Event, campo: string, maximo = 14): void {
     const input = event.target as HTMLInputElement;
-    input.value = input.value.replace(/\D/g, '').slice(0, 14);
+    input.value = input.value.replace(/\D/g, '').slice(0, maximo);
     this.form.get(campo)?.setValue(input.value, { emitEvent: false });
     this.form.get(campo)?.updateValueAndValidity({ emitEvent: false });
   }
@@ -235,8 +322,20 @@ export class FiscalComponent implements OnInit {
     this.fiscalSvc.salvarConfig({
       cnpj: (v.cnpj ?? '').replace(/\D/g, ''),
       inscricaoEstadual: v.inscricaoEstadual ?? '',
+      razaoSocial: v.razaoSocial ?? '',
+      nomeFantasia: v.nomeFantasia || undefined,
+      logradouro: v.logradouro ?? '',
+      numeroEndereco: v.numeroEndereco ?? '',
+      complemento: v.complemento || undefined,
+      bairro: v.bairro ?? '',
+      codigoMunicipioIbge: v.codigoMunicipioIbge ?? '',
+      municipio: v.municipio ?? '',
+      uf: (v.uf ?? '').toUpperCase(),
+      cep: (v.cep ?? '').replace(/\D/g, ''),
+      telefone: v.telefone || undefined,
+      cscId: v.cscId || undefined,
       regimeTributario: v.regimeTributario as ConfigFiscalLoja['regimeTributario'],
-      serieNfce: Number(v.serieNfce),
+      serie: Number(v.serie),
       ambiente: v.ambiente as ConfigFiscalLoja['ambiente'],
     }).subscribe({
       next: config => {
