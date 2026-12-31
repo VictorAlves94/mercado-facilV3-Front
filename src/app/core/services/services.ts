@@ -10,7 +10,9 @@ import {
   Fiado, LancamentoFiado, DashboardData, Loja, MovimentacaoCaixa 
 } from '../models/models';
 
-const API = 'https://mercado-facilv3-production.up.railway.app/api/v1';
+import { environment } from '../../../environments/environment';
+
+const API = environment.apiUrl;
 
 // ─── Auth Service ────────────────────────────────────────────
 @Injectable({ providedIn: 'root' })
@@ -242,23 +244,23 @@ export class AuditoriaService {
     if (filtros?.inicio)    params = params.set('inicio',    filtros.inicio);
     if (filtros?.fim)       params = params.set('fim',       filtros.fim);
 
-    return this.http.get<Page<AuditLog>>(`/api/v1/auditoria`, { params });
+    return this.http.get<Page<AuditLog>>(`${API}/auditoria`, { params });
   }
 
   listarSuspeitas(data?: string): Observable<AuditLog[]> {
     let params = new HttpParams();
     if (data) params = params.set('data', data);
-    return this.http.get<AuditLog[]>(`/api/v1/auditoria/suspeitas`, { params });
+    return this.http.get<AuditLog[]>(`${API}/auditoria/suspeitas`, { params });
   }
 
   cancelamentosPorOperador(data?: string): Observable<{ operador: string; totalCancelamentos: number }[]> {
     let params = new HttpParams();
     if (data) params = params.set('data', data);
-    return this.http.get<any[]>(`/api/v1/auditoria/cancelamentos-por-operador`, { params });
+    return this.http.get<any[]>(`${API}/auditoria/cancelamentos-por-operador`, { params });
   }
 
   historicoEntidade(entidade: string, id: number): Observable<AuditLog[]> {
-    return this.http.get<AuditLog[]>(`/api/v1/auditoria/entidade/${entidade}/${id}`);
+    return this.http.get<AuditLog[]>(`${API}/auditoria/entidade/${entidade}/${id}`);
   }
 }
 
